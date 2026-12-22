@@ -1375,6 +1375,55 @@ function persistPresets() {
   try { localStorage.setItem(PRESETS_KEY, JSON.stringify(savedPresets)); } catch {}
 }
 
+
+// Item Stat Modifier Parser (ignores conditional effects inside [...])
+function parseItemMods(itemName) {
+  const mods = { hp: 0, atk: 0, arm: 0, res: 0, pri: 0, mve: 0, stam: 0 };
+  if (!itemName) return mods;
+  const item = DDA_ITEMS.find(it => it.name.toLowerCase() === String(itemName).trim().toLowerCase());
+  if (!item || !item.desc) return mods;
+  const baseDesc = item.desc.replace(/\[[^\]]*\]/g, ' ');
+  const re = /([+-])\s*(\d+)\s*(HP|Atk|Attack|Arm|Armor|Am|Def|Res|Resist|Pri|Priority|Mve|Move|Stam|Stamina)\b/gi;
+  let m;
+  while ((m = re.exec(baseDesc)) !== null) {
+    const val = (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
+    const k = m[3].toLowerCase();
+    if (k === 'hp') mods.hp += val;
+    else if (k === 'atk' || k === 'attack') mods.atk += val;
+    else if (k === 'arm' || k === 'armor' || k === 'am' || k === 'def') mods.arm += val;
+    else if (k === 'res' || k === 'resist') mods.res += val;
+    else if (k === 'pri' || k === 'priority') mods.pri += val;
+    else if (k === 'mve' || k === 'move') mods.mve += val;
+    else if (k === 'stam' || k === 'stamina') mods.stam += val;
+  }
+  return mods;
+}
+
+function getEffectiveStats(u) {
+  const m = parseItemMods(u.item);
+  return {
+    hp: Math.max(5, (u.hp || 100) + m.hp),
+    atk: Math.max(0, (u.atk || 0) + m.atk),
+    arm: Math.max(0, (u.arm || 0) + m.arm),
+    res: Math.max(0, (u.res || 0) + m.res),
+    pri: Math.max(0, (u.pri || 0) + m.pri),
+    mve: Math.max(0, (u.mve || 0) + m.mve),
+    stam: Math.max(0, (u.stam || 12) + m.stam),
+    mods: m
+  };
+}
+
+function formatModBadges(mods) {
+  const labels = { hp: 'HP', atk: 'ATK', arm: 'ARM', res: 'RES', pri: 'PRI', mve: 'MVE', stam: 'STAM' };
+  const parts = [];
+  for (const [k, v] of Object.entries(mods)) {
+    if (!v) continue;
+    const cls = v > 0 ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30' : 'text-red-300 bg-red-500/15 border-red-500/30';
+    parts.push(`<span class="px-1.5 py-0.5 rounded border mono text-[10px] ${cls}">${v>0?'+':''}${v} ${labels[k]}</span>`);
+  }
+  return parts.join(' ');
+}
+
 function setDraftCap(cap) {
   draftState.cap = Math.max(5, cap || 100);
   document.getElementById('draft-cap-input').value = draftState.cap;
@@ -1434,6 +1483,7 @@ window.setDraftItem = (team, uid, itemName) => {
   const list = team === 1 ? draftState.p1 : draftState.p2;
   const entry = list.find(x => x.uid === uid);
   if (entry) entry.item = itemName;
+  renderDraft();
   saveState();
 };
 
@@ -1457,7 +1507,12 @@ function renderDraftTeam(team, listId, ptsId, barId) {
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="font-semibold text-white truncate">${u.name}</div>
-          <div class="text-[10px] text-slate-400 mono">${u.pt} pt • HP ${u.hp} • ATK ${u.atk} • A:${u.arm}/R:${u.res}</div>
+          ${(() => {
+            const eff = getEffectiveStats(u);
+            const badges = formatModBadges(eff.mods);
+            return `<div class="text-[10px] text-slate-300 mono">${u.pt} pt • HP ${eff.hp} • ATK ${eff.atk} • A:${eff.arm}/R:${eff.res} • PRI ${eff.pri} • MVE ${eff.mve}</div>` +
+                   (badges ? `<div class="flex flex-wrap gap-1 mt-1">${badges}</div>` : '');
+          })()}
         </div>
         <button onclick="removeDraftUnit(${team},${u.uid})" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-red-600 text-slate-300">✕</button>
       </div>
@@ -1552,8 +1607,16 @@ function clearDraft() {
 function deployDraftToBoard() {
   if (!draftState.p1.length && !draftState.p2.length) return;
   state.units = [];
-  draftState.p1.forEach(u => { addUnitToGame(u, 1); state.units[state.units.length - 1].item = u.item || ''; });
-  draftState.p2.forEach(u => { addUnitToGame(u, 2); state.units[state.units.length - 1].item = u.item || ''; });
+  draftState.p1.forEach(u => {
+    const eff = getEffectiveStats(u);
+    addUnitToGame({ ...u, hp: eff.hp, atk: eff.atk, arm: eff.arm, res: eff.res, pri: eff.pri, mve: eff.mve, stam: eff.stam }, 1);
+    state.units[state.units.length - 1].item = u.item || '';
+  });
+  draftState.p2.forEach(u => {
+    const eff = getEffectiveStats(u);
+    addUnitToGame({ ...u, hp: eff.hp, atk: eff.atk, arm: eff.arm, res: eff.res, pri: eff.pri, mve: eff.mve, stam: eff.stam }, 2);
+    state.units[state.units.length - 1].item = u.item || '';
+  });
   renderBoardUnits();
   renderTurnOrder();
   drawBoard();
