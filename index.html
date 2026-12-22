@@ -158,6 +158,7 @@
       </div>
     </div>
     <nav class="flex flex-wrap items-center gap-1.5">
+      <button data-tab="draft" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">Draft</button>
       <button data-tab="board" class="nav-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">Board & Map</button>
       <button data-tab="calc" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">Damage Calc</button>
       <button data-tab="library" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">Unit Library</button>
@@ -175,6 +176,90 @@
 </header>
 
 <main class="max-w-[1600px] mx-auto p-4">
+
+  
+  <!-- DRAFT & PRESETS SECTION -->
+  <section id="tab-draft" class="tab-section hidden">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Top Controls & Team Builder -->
+      <div class="xl:col-span-8 flex flex-col gap-4">
+        <div class="panel p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-white">Team Draft & Item Loadout</h2>
+              <p class="text-[11px] text-slate-400">Draft units against a point cap, equip items, and save presets by total pt value.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-400">Point Cap:</span>
+              <button onclick="setDraftCap(50)" class="cap-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">50</button>
+              <button onclick="setDraftCap(100)" class="cap-btn px-2 py-1 rounded bg-blue-600/30 border border-blue-500 text-blue-200">100</button>
+              <button onclick="setDraftCap(150)" class="cap-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">150</button>
+              <button onclick="setDraftCap(200)" class="cap-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">200</button>
+              <input id="draft-cap-input" type="number" value="100" min="5" step="5" class="input-dark w-16 mono text-center text-xs" onchange="setDraftCap(parseInt(this.value,10)||100)">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- P1 Draft -->
+            <div class="panel-inner p-3 border-t-2 border-t-blue-500">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-blue-400 uppercase">Player 1 Roster</span>
+                <span id="draft-p1-pts" class="mono text-xs text-slate-300">0 / 100 pt</span>
+              </div>
+              <div class="hp-bar-container mb-3"><div id="draft-p1-bar" class="h-full bg-blue-500 transition-all" style="width:0%"></div></div>
+              <div id="draft-p1-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin">
+                <div class="text-xs text-slate-500 text-center py-4">Add units from the Draft Picker →</div>
+              </div>
+            </div>
+            <!-- P2 Draft -->
+            <div class="panel-inner p-3 border-t-2 border-t-red-500">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-red-400 uppercase">Player 2 Roster</span>
+                <span id="draft-p2-pts" class="mono text-xs text-slate-300">0 / 100 pt</span>
+              </div>
+              <div class="hp-bar-container mb-3"><div id="draft-p2-bar" class="h-full bg-red-500 transition-all" style="width:0%"></div></div>
+              <div id="draft-p2-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin">
+                <div class="text-xs text-slate-500 text-center py-4">Add units from the Draft Picker →</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Save Preset & Deploy -->
+          <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
+            <input id="preset-name-input" type="text" placeholder="Preset name (e.g. Aggro vs Tank)" class="input-dark flex-1 min-w-[180px]">
+            <button onclick="saveDraftPreset()" class="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-500 text-white">Save Preset</button>
+            <button onclick="deployDraftToBoard()" class="px-3 py-1.5 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-500 text-white">Deploy to Board →</button>
+            <button onclick="clearDraft()" class="px-2.5 py-1.5 text-xs rounded bg-slate-800 hover:bg-red-900/60 text-red-300 border border-slate-700">Clear</button>
+          </div>
+        </div>
+
+        <!-- Saved Presets grouped by total match pt value -->
+        <div class="panel p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Saved Match Presets (Grouped by Total Pt Value)</h3>
+          <div id="presets-container" class="space-y-3">
+            <div class="text-xs text-slate-500 text-center py-4">No saved presets yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Draft Unit Picker -->
+      <div class="xl:col-span-4 panel p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Draft Unit Picker</h3>
+          <div class="flex gap-1 text-[11px]">
+            <label class="px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 cursor-pointer">
+              <input type="radio" name="draft-team" value="1" checked class="mr-1 accent-blue-500">P1
+            </label>
+            <label class="px-2 py-0.5 rounded bg-red-600/20 border border-red-500/40 text-red-300 cursor-pointer">
+              <input type="radio" name="draft-team" value="2" class="mr-1 accent-red-500">P2
+            </label>
+          </div>
+        </div>
+        <input id="draft-unit-search" type="text" placeholder="Search unit name, set, faction, element..." class="input-dark w-full mb-2">
+        <div id="draft-search-results" class="space-y-1.5 max-h-[560px] overflow-y-auto scrollbar-thin"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- BOARD & MAP SECTION -->
   <section id="tab-board" class="tab-section">
@@ -337,6 +422,7 @@
       <!-- Attacker -->
       <div class="lg:col-span-4 panel p-4">
         <h3 class="text-xs font-bold uppercase tracking-wider text-blue-400 mb-2">Attacker</h3>
+        <div id="calc-atk-board" class="mb-2"></div>
         <input id="calc-atk-search" type="text" placeholder="Search unit to load ATK..." class="input-dark w-full mb-2">
         <div id="calc-atk-results" class="space-y-1 max-h-40 overflow-y-auto scrollbar-thin mb-3"></div>
         <div class="panel-inner p-3 space-y-2 text-xs">
@@ -391,13 +477,16 @@
           <div class="text-xs uppercase tracking-wider text-slate-400">Estimated Damage</div>
           <div id="calc-final-dmg" class="text-5xl font-extrabold mono text-cyan-400 my-2">0</div>
           <div id="calc-hp-after" class="text-xs text-slate-300"></div>
-          <div id="calc-formula" class="mono text-[10px] text-slate-500 mt-3"></div>
+          <div id="calc-shred-note" class="text-[11px] text-amber-300 mt-2 font-medium"></div>
+          <div id="calc-formula" class="mono text-[10px] text-slate-500 mt-2"></div>
+          <button id="apply-hit-btn" onclick="applyHitToBoard()" class="hidden mt-3 w-full py-2 text-xs font-bold rounded-lg bg-red-600 hover:bg-red-500 text-white shadow">Apply Hit to Board Defender</button>
         </div>
       </div>
 
       <!-- Defender -->
       <div class="lg:col-span-4 panel p-4">
         <h3 class="text-xs font-bold uppercase tracking-wider text-red-400 mb-2">Defender</h3>
+        <div id="calc-def-board" class="mb-2"></div>
         <input id="calc-def-search" type="text" placeholder="Search unit to load ARM/RES/HP..." class="input-dark w-full mb-2">
         <div id="calc-def-results" class="space-y-1 max-h-40 overflow-y-auto scrollbar-thin mb-3"></div>
         <div class="panel-inner p-3 space-y-2 text-xs">
@@ -524,7 +613,10 @@
 </main>
 <!-- Mobile Bottom Navigation Bar -->
 <nav class="bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800 px-2 pt-1.5 flex justify-around items-center">
-  <button data-tab="board" class="bottom-nav-btn nav-btn active flex flex-col items-center justify-center rounded-lg px-3 py-1.5 text-[11px] font-medium text-slate-400">
+  <button data-tab="draft" class="bottom-nav-btn nav-btn flex flex-col items-center justify-center rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-400">
+    <span class="text-base leading-none mb-0.5">🛡️</span>Draft
+  </button>
+  <button data-tab="board" class="bottom-nav-btn nav-btn active flex flex-col items-center justify-center rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-400">
     <span class="text-base leading-none mb-0.5">🗺</span>Board
   </button>
   <button data-tab="calc" class="bottom-nav-btn nav-btn flex flex-col items-center justify-center rounded-lg px-3 py-1.5 text-[11px] font-medium text-slate-400">
@@ -894,6 +986,7 @@ function renderBoardUnits() {
             <div class="flex items-center gap-1.5 mt-0.5">
               <span class="elem-badge elem-${u.element}">${u.element}</span>
               <span class="mono text-[10px] text-slate-400">${u.r!=null?`(${u.r},${u.c})`:'Unplaced'}</span>
+              ${u.item ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200">🎒 ${u.item}</span>` : ''}
             </div>
           </div>
           <div class="flex items-center gap-1">
@@ -1266,7 +1359,301 @@ document.querySelectorAll('.zeal-btn').forEach(b => b.addEventListener('click', 
 document.getElementById('add-round-btn').addEventListener('click', saveState);
 document.getElementById('reset-round-btn').addEventListener('click', saveState);
 
+const DDA_ITEMS = [{"name": "Ascan Dagger", "desc": "Ascan only: +15 Life Dmg", "category": "Regular Equipment"}, {"name": "Ascan Shield", "desc": "Ascan only: +25 Res -1 Pri. [Gain +1 Mve for 2 turns when you have lost 15 Res]", "category": "Regular Equipment"}, {"name": "Ascan Greaves", "desc": "Ascan only: +1 Mve -1 Pri. [Lose -1 Mve when you have lost 15 Res]", "category": "Regular Equipment"}, {"name": "Whirling Chakram", "desc": "N\u2019Z Only: -4 Pri +5 Atk. [After attacking, gain +1 Mve the next turn]", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Barbarian Pads", "desc": "N\u2019Z only: +15 Def, +10 Res", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Katana", "desc": "N\u2019Z only: +10 Melee Dmg", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Sash", "desc": "N\u2019Z only: +1 Mve -2 Pri", "category": "Regular Equipment"}, {"name": "Forbidden Scroll", "desc": "N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Forbidden Shudou]", "category": "Regular Equipment"}, {"name": "Heavenly Scroll", "desc": "N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Sacred Style]", "category": "Regular Equipment"}, {"name": "Shadow Scroll", "desc": "N\u2019Z Gold+ or Balaryu only: -30 Res [This unit learns Shadow Dragon Palm]", "category": "Regular Equipment"}, {"name": "Teal Scroll", "desc": "N\u2019Z Gold+ or Wakou only: -30 Res [This unit learns Charge of the Tenacious Toughness]", "category": "Regular Equipment"}, {"name": "Wakou Oil", "desc": "Wakou only: +1 Pri. [This unit\u2019s first Melee attack against an enemy(s) will burn\ud83d\udd25]", "category": "Regular Equipment"}, {"name": "Wakou Ornament", "desc": "Wakou only: -3 Pri +1 Mve. [+1 Ammo]", "category": "Regular Equipment"}, {"name": "Wakou Emblem", "desc": "Wakou only: -1 Pri -25 Res. [ZEAL costs reduced by 2 for N\u2019Z, Wakou, and Drenlong Spells/Skills]", "category": "Regular Equipment"}, {"name": "Drenlong Decree", "desc": "Drenlong only: +3 Pri + 25 Res", "category": "Regular Equipment"}, {"name": "Collider Code Fragment", "desc": "Omnul- only: +10 Atk. [Surge on your 2nd turn]", "category": "Regular Equipment"}, {"name": "Sovereign Soulseed", "desc": "Asca only: +5 HP -1 Pri. [On CS gain +25 Arm]", "category": "Regular Equipment"}, {"name": "Raging Soulseed", "desc": "Asca only: +5 HP -1 Pri. [On CS gain +25 Atk]", "category": "Regular Equipment"}, {"name": "Big Iron Supply Crate", "desc": "Westril only: -1 Pri. [You can place a Supply Crate on a tile 8 tiles away from your spawn]", "category": "Regular Equipment"}, {"name": "Fish Barrel", "desc": "PWA & CTC only: -1 Pri. [You can place a Fish Barrel on a tile 6 tiles away from your spawn]", "category": "Regular Equipment"}, {"name": "Azure Dice", "desc": "Westril only: -2 Pri. [Your first Damaging skill of the game Crits]", "category": "Regular Equipment"}, {"name": "Magma Mace", "desc": "Ashen Isles OR Sand Band Only: -4 Stam, -1 Pri +25 Atk", "category": "Regular Equipment"}, {"name": "Grand Feather", "desc": "HH Only: -2 pri +1 Mve", "category": "Regular Equipment"}, {"name": "Blazing Bar", "desc": "+8 Max Stam. [This unit is burned\ud83d\udd25 each round start]", "category": "Regular Equipment"}, {"name": "Blazing Cartridge", "desc": "[+2 Ammo]. [This unit is burned\ud83d\udd25 each round start]", "category": "Regular Equipment"}, {"name": "Power Pick", "desc": "[Big Iron only: AOE attacks deal an extra 10 Dmg. -1 Pri]", "category": "Regular Equipment"}, {"name": "Flint", "desc": "[+10 Dmg to all \u201cSlash\u201d skills]", "category": "Regular Equipment"}, {"name": "Toothy Necklace", "desc": "N'C only: -2 Pri +20 Atk", "category": "Regular Equipment"}, {"name": "Eldritch Restraints", "desc": "Bosweydal Gold+ Only:  -100 Atk +55 Am +55 Res. [This unit cannot take recoil damage]", "category": "Regular Equipment"}, {"name": "Chaotic Orb", "desc": "Chaos Only: -1 Pri. [+10 dmg to Chaos skills]", "category": "Regular Equipment"}, {"name": "Ordered Orb", "desc": "Order Only: -1 Pri. [+10 dmg to Order skills]", "category": "Regular Equipment"}, {"name": "Logical Orb", "desc": "Logic Only: -1 Pri. [+10 dmg to Logic skills]", "category": "Regular Equipment"}, {"name": "Flowing Orb", "desc": "Flow Only: -1 Pri. [+10 dmg to Flow skills]", "category": "Regular Equipment"}, {"name": "Instinctive Orb", "desc": "Instinct Only: -1 Pri. [+10 dmg to Instinct skills]", "category": "Regular Equipment"}, {"name": "Passionate Orb", "desc": "Flow Only: -1 Pri. [+10 dmg to Passion skills]", "category": "Regular Equipment"}, {"name": "Vitaus Scalpel", "desc": "Vitaus Only: -1 Pri. [Bleed\ud83e\ude78 on melee skills]", "category": "Regular Equipment"}, {"name": "Vitaus Pauldrons", "desc": "Gaor or Vitaus Only: -2 Pri +10 Arm and 10 Res. [+5 Dmg to Order skills, if Vitaus]", "category": "Regular Equipment"}, {"name": "Vitaus Patches", "desc": "Vitaus Only: -1 Pri. [This unit\u2019s skills heal for an additional 20 hp]", "category": "Regular Equipment"}, {"name": "Vitaus Cloak", "desc": "Gaor Only: -1 Pri [This unit leans Emergency Blanket]", "category": "Regular Equipment"}, {"name": "Fusilvasa Crate", "desc": "Gaor Only: -3 Pri +4 Ammo", "category": "Regular Equipment"}, {"name": "Fusilvasa Gauntlet", "desc": "Gaor or Fusilvasa Only: -2 Pri +5 Atk [This unit learns Guard Break]", "category": "Regular Equipment"}, {"name": "Fusilvasa Sword Catcher", "desc": "Gaor or Fusilvasa only: [This unit learns Reckless Reposte]", "category": "Regular Equipment"}, {"name": "Bizkarta Badge", "desc": "Gaor or Bizkarta Only: -1 Pri. [Gain +2 Pri when an ally within 3 tiles is defeated]", "category": "Regular Equipment"}, {"name": "Silvery Helm", "desc": "Order Only: -2 Pri. [This unit\u2019s skills heals allies for an additional 15 hp]", "category": "Regular Equipment"}, {"name": "Mesin Engine A2", "desc": "Mesintanah Only: -5 Arm +2 Stam", "category": "Regular Equipment"}, {"name": "Mesin Engine R2", "desc": "Mesintanah Only: -5 Res +2 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Engine", "desc": "Pugilnator Only: +10 Stam. [This unit loses 2 stamina each round", "category": "Regular Equipment"}, {"name": "Pugilnator Gauntlet", "desc": "Pugilnator Only: +2 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Bracers", "desc": "Pugilnator Only: -5 Pri +4 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Cartridge", "desc": "Pugilnator Only: +3 Ammo", "category": "Regular Equipment"}, {"name": "Bartiz Hammer Arm", "desc": "Bartiz Only: -2 Pri -2 Stam +20 Atk", "category": "Regular Equipment"}, {"name": "Bartiz Dumbbell", "desc": "Gaor Only: -4 Stam. [The first Order attack used by this unit Dazes]", "category": "Regular Equipment"}, {"name": "Mesin Magnet", "desc": "True Mesin Only: -1 Pri. [This unit blocks the first Order skill targeted at it]", "category": "Regular Equipment"}, {"name": "Gorilla Wrench", "desc": "Azukum, Mesintanah, Or Elswenia Only: -10 Stam. [First tech damaging skill crits]", "category": "Regular Equipment"}, {"name": "Sniping Glass", "desc": "Mesintanah or Elswenia Only: -10 Res, -10 Arm. [Skills deal an extra 15 Dmg from 6+ Dis]", "category": "Regular Equipment"}, {"name": "Fist Bandages", "desc": "Passion Only: -1 Pri. [Passion skills with 50 Dmg cost 3 less stamina]", "category": "Regular Equipment"}, {"name": "Thorny Wrappings", "desc": "Life Only: -3 Pri [Melee skills against this unit have an added 10% recoil]", "category": "Regular Equipment"}, {"name": "Ammo Sachet", "desc": "Chaos: -2 pri. [+1 Ammo]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Sash", "desc": "-1 pri +35 Atk. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Shield", "desc": "-1 pri +50 Arm. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Vest", "desc": "-1 pri +50 Res. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Boots", "desc": "-1 pri +2 Mve. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Bracers", "desc": "-1 pri +6 stam. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Cursed Edge", "desc": "+60 Atk -60 HP. [When this unit defeats a unit it is stunned]", "category": "Regular Equipment"}, {"name": "Psionic Worm", "desc": "+25 Atk +25 Res. [This unit takes 20% recoil from damaging skills] [This unit gains the Psion F/C]", "category": "Regular Equipment"}, {"name": "Enchanted Bolts", "desc": "-1 Pri -5 Res. [+1 Ammo for every time this unit lands a critical hit]", "category": "Regular Equipment"}, {"name": "Westril's Compass", "desc": "Westril only: -1 Pri. [+1 Mve when an enemy unit is within 3 tiles]", "category": "Regular Equipment"}, {"name": "Ashen Brand", "desc": "Ashen Isles Only: -1 Pri. [When this unit applies burn, deal an additional 5 Dmg]", "category": "Regular Equipment"}, {"name": "Sand-Sculpted Idol", "desc": "Sand Band Only: -1 Pri. [+15 Res to all allied units within 2 tiles]", "category": "Regular Equipment"}, {"name": "Hunter's Net", "desc": "HH Only: -1 Pri. [When this unit deals damage with a ranged attack, the target is slowed for 1 turn]", "category": "Regular Equipment"}, {"name": "Big Iron Plating", "desc": "Big Iron Only: -1 Pri +15 Arm. [This unit cannot be moved by enemy skills]", "category": "Regular Equipment"}, {"name": "Coastal Harpoon", "desc": "PWA & CTC Only: -1 Pri +10 Atk. [Skills deal an additional 10 Dmg to targets with 50% or less HP]", "category": "Regular Equipment"}, {"name": "N'C's Charm", "desc": "N'C only: -1 Pri. [When this unit critically hits, heal for 10 HP]", "category": "Regular Equipment"}, {"name": "Orball*", "desc": "", "category": "Epic Equipment"}, {"name": "If the wielder is a Baller", "desc": "+2 Pri", "category": "Joti, Baller, Brasher, Jammer only"}, {"name": "If the wielder is a Jammer", "desc": "+1 Mve", "category": "Joti, Baller, Brasher, Jammer only"}, {"name": "If the wielder is a Brasher", "desc": "+50 Res +50 Def", "category": "Joti, Baller, Brasher, Jammer only"}, {"name": "If the wielder is Joti", "desc": "+50 Atk", "category": "Joti, Baller, Brasher, Jammer only"}, {"name": "Mask of Oda", "desc": "", "category": "[On Equip recover 4 stam]"}, {"name": "Oda only", "desc": "+20 Atk", "category": "[On Equip recover 4 stam]"}, {"name": "Violun Matrix*", "desc": "", "category": "[On Equip recover 4 stam]"}, {"name": "Violun only", "desc": "+1 Mve", "category": "[On Equip recover 4 stam]"}, {"name": "Reokul\u2019s Cursed Blade*", "desc": "", "category": "[The unit gain 5 Atk per enemy unit]"}, {"name": "Gold+ Only", "desc": "+30 Atk, -10 Stam, -50 HP", "category": "[The unit gain 5 Atk per enemy unit]"}, {"name": "Coin of Logos*", "desc": "", "category": "[This unit is undead]"}, {"name": "Logic Only", "desc": "-1 pri", "category": "[This unit is undead]"}, {"name": "Shiv of Shadows*", "desc": "", "category": "[This unit is undead]"}, {"name": "Gold+ Only", "desc": "+20 Atk", "category": "[This unit is undead]"}, {"name": "Vampiric Cestus", "desc": "", "category": "Signature Supports"}, {"name": "Ciprian Talavas only", "desc": "+5 Atk +1 Pri", "category": "Signature Supports"}, {"name": "Shambling Scabbard", "desc": "", "category": "Signature Supports"}, {"name": "Chadoon Al-Sayf only", "desc": "+50 Atk -3 Pri", "category": "Signature Supports"}, {"name": "Heaven\u2019s Hawk", "desc": "", "category": "Signature Supports"}, {"name": "Killer Kushizu only", "desc": "+20 Atk +3 Pri", "category": "Signature Supports"}, {"name": "Swift Stone", "desc": "", "category": "Signature Supports"}, {"name": "Thuris only", "desc": "+20 Atk +2 Mve -10 HP", "category": "Signature Supports"}, {"name": "Titan Stone", "desc": "", "category": "Signature Supports"}, {"name": "Thuris only", "desc": "+20 Atk -2 Mve +35 HP", "category": "Signature Supports"}, {"name": "Storm Stone", "desc": "", "category": "[Learns Giant Juggernaut[b]]"}, {"name": "Thuris only", "desc": "+40 Atk +1 Mve -35 HP", "category": "[Learns Giant Juggernaut[b]]"}, {"name": "Trouble Shootah", "desc": "", "category": "[Learns Storm Step[c] ]"}, {"name": "Dmg", "desc": "30 tech <Chaos>", "category": "[d]Bursting Bombardment (CD 10)"}, {"name": "Dis", "desc": "4-6 (Burst) (High)", "category": "[d]Bursting Bombardment (CD 10)"}, {"name": "ODis", "desc": "4", "category": "[d]Bursting Bombardment (CD 10)"}];
+
+// Draft & Preset State
+let draftState = { cap: 100, p1: [], p2: [] };
+let savedPresets = [];
+const PRESETS_KEY = 'dda_tactical_hub_presets_v1';
+let calcAtkBoardId = null;
+let calcDefBoardId = null;
+
+function loadPresets() {
+  try { savedPresets = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]'); } catch { savedPresets = []; }
+}
+function persistPresets() {
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(savedPresets)); } catch {}
+}
+
+function setDraftCap(cap) {
+  draftState.cap = Math.max(5, cap || 100);
+  document.getElementById('draft-cap-input').value = draftState.cap;
+  renderDraft();
+}
+
+function renderDraftSearch() {
+  const q = document.getElementById('draft-unit-search').value;
+  const res = searchUnits(q, 20);
+  document.getElementById('draft-search-results').innerHTML = res.map(u => {
+    const idx = DDA_UNITS.indexOf(u);
+    return `
+      <div class="panel-inner px-2.5 py-2 flex items-center justify-between gap-2 text-xs hover:border-blue-500/50 cursor-pointer" onclick="addUnitToDraft(${idx})">
+        <div class="min-w-0">
+          <div class="font-semibold text-white truncate">${u.name}</div>
+          <div class="text-[10px] text-slate-400 truncate">${u.set} • HP ${u.hp} • ATK ${u.atk} • A:${u.arm}/R:${u.res}</div>
+        </div>
+        <div class="flex flex-col items-end shrink-0 gap-0.5">
+          <span class="mono text-[11px] font-bold text-amber-300">${u.pt} pt</span>
+          <span class="elem-badge elem-${u.element}">${u.element}</span>
+        </div>
+      </div>`;
+  }).join('') || '<div class="text-xs text-slate-500 text-center py-3">No matches</div>';
+}
+
+function addUnitToDraft(idx) {
+  const u = DDA_UNITS[idx];
+  const team = parseInt(document.querySelector('input[name="draft-team"]:checked').value, 10);
+  const entry = {
+    uid: Date.now() + Math.floor(Math.random() * 10000),
+    idx,
+    name: u.name,
+    element: u.element,
+    pt: u.pt || 0,
+    hp: u.hp,
+    atk: u.atk,
+    arm: u.arm,
+    res: u.res,
+    pri: u.pri,
+    mve: u.mve,
+    mveType: u.mveType,
+    stam: u.stam,
+    item: ''
+  };
+  if (team === 1) draftState.p1.push(entry);
+  else draftState.p2.push(entry);
+  renderDraft();
+}
+
+window.removeDraftUnit = (team, uid) => {
+  if (team === 1) draftState.p1 = draftState.p1.filter(x => x.uid !== uid);
+  else draftState.p2 = draftState.p2.filter(x => x.uid !== uid);
+  renderDraft();
+};
+
+window.setDraftItem = (team, uid, itemName) => {
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const entry = list.find(x => x.uid === uid);
+  if (entry) entry.item = itemName;
+  saveState();
+};
+
+function renderDraftTeam(team, listId, ptsId, barId) {
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const total = list.reduce((s, u) => s + (u.pt || 0), 0);
+  const over = total > draftState.cap;
+  document.getElementById(ptsId).innerHTML = `<span class="${over ? 'text-red-400 font-bold' : ''}">${total}</span> / ${draftState.cap} pt`;
+  const bar = document.getElementById(barId);
+  bar.style.width = Math.min(100, Math.round((total / Math.max(1, draftState.cap)) * 100)) + '%';
+  bar.className = `h-full transition-all ${over ? 'bg-red-400' : (team === 1 ? 'bg-blue-500' : 'bg-red-500')}`;
+
+  const el = document.getElementById(listId);
+  if (!list.length) {
+    el.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">Add units from the Draft Picker →</div>';
+    return;
+  }
+  const itemOptions = '<option value="">— No Item —</option>' + DDA_ITEMS.map(it => `<option value="${it.name.replace(/"/g,'&quot;')}">${it.name}</option>`).join('');
+  el.innerHTML = list.map(u => `
+    <div class="panel p-2.5 text-xs space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-semibold text-white truncate">${u.name}</div>
+          <div class="text-[10px] text-slate-400 mono">${u.pt} pt • HP ${u.hp} • ATK ${u.atk} • A:${u.arm}/R:${u.res}</div>
+        </div>
+        <button onclick="removeDraftUnit(${team},${u.uid})" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-red-600 text-slate-300">✕</button>
+      </div>
+      <div class="flex gap-1.5">
+        <select class="input-dark text-[11px] flex-1 min-w-0" onchange="setDraftItem(${team},${u.uid},this.value)">
+          ${itemOptions.replace(`value="${(u.item||'').replace(/"/g,'&quot;')}"`, `value="${(u.item||'').replace(/"/g,'&quot;')}" selected`)}
+        </select>
+        <input type="text" placeholder="Custom item" value="${(u.item||'').replace(/"/g,'&quot;')}" onchange="setDraftItem(${team},${u.uid},this.value)" class="input-dark text-[11px] w-28">
+      </div>
+    </div>`).join('');
+}
+
+function renderDraft() {
+  renderDraftTeam(1, 'draft-p1-list', 'draft-p1-pts', 'draft-p1-bar');
+  renderDraftTeam(2, 'draft-p2-list', 'draft-p2-pts', 'draft-p2-bar');
+}
+
+function saveDraftPreset() {
+  const name = document.getElementById('preset-name-input').value.trim() || `Match ${savedPresets.length + 1}`;
+  const p1Pt = draftState.p1.reduce((s, u) => s + (u.pt || 0), 0);
+  const p2Pt = draftState.p2.reduce((s, u) => s + (u.pt || 0), 0);
+  const totalPt = p1Pt + p2Pt;
+  savedPresets.unshift({
+    id: Date.now(),
+    name,
+    cap: draftState.cap,
+    totalPt,
+    p1Pt,
+    p2Pt,
+    p1: JSON.parse(JSON.stringify(draftState.p1)),
+    p2: JSON.parse(JSON.stringify(draftState.p2))
+  });
+  document.getElementById('preset-name-input').value = '';
+  persistPresets();
+  renderPresets();
+}
+
+function renderPresets() {
+  const el = document.getElementById('presets-container');
+  if (!savedPresets.length) {
+    el.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">No saved presets yet.</div>';
+    return;
+  }
+  const groups = {};
+  savedPresets.forEach(p => {
+    const k = p.totalPt;
+    if (!groups[k]) groups[k] = [];
+    groups[k].push(p);
+  });
+  const sortedKeys = Object.keys(groups).map(Number).sort((a, b) => a - b);
+  el.innerHTML = sortedKeys.map(pt => `
+    <div class="panel-inner p-3">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-2">${pt} Total Pt</div>
+      <div class="space-y-1.5">
+        ${groups[pt].map(p => `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-900/70 rounded px-2.5 py-2 border border-slate-800">
+            <div>
+              <div class="font-semibold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-400 mono">P1: ${p.p1.length}u (${p.p1Pt}pt) vs P2: ${p.p2.length}u (${p.p2Pt}pt) • Cap ${p.cap}pt</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="loadPreset(${p.id})" class="px-2 py-1 text-[10px] rounded bg-blue-600/30 hover:bg-blue-600/60 text-blue-200">Load</button>
+              <button onclick="deletePreset(${p.id})" class="px-2 py-1 text-[10px] rounded bg-slate-800 hover:bg-red-600 text-slate-300">Delete</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+window.loadPreset = id => {
+  const p = savedPresets.find(x => x.id === id);
+  if (!p) return;
+  draftState.cap = p.cap;
+  draftState.p1 = JSON.parse(JSON.stringify(p.p1));
+  draftState.p2 = JSON.parse(JSON.stringify(p.p2));
+  document.getElementById('draft-cap-input').value = p.cap;
+  renderDraft();
+};
+
+window.deletePreset = id => {
+  savedPresets = savedPresets.filter(x => x.id !== id);
+  persistPresets();
+  renderPresets();
+};
+
+function clearDraft() {
+  draftState.p1 = [];
+  draftState.p2 = [];
+  renderDraft();
+}
+
+function deployDraftToBoard() {
+  if (!draftState.p1.length && !draftState.p2.length) return;
+  state.units = [];
+  draftState.p1.forEach(u => { addUnitToGame(u, 1); state.units[state.units.length - 1].item = u.item || ''; });
+  draftState.p2.forEach(u => { addUnitToGame(u, 2); state.units[state.units.length - 1].item = u.item || ''; });
+  renderBoardUnits();
+  renderTurnOrder();
+  drawBoard();
+  renderCalcBoardPickers();
+  switchTab('board');
+}
+
+// Damage Calc: On-Field Priority & -5 ARM/RES Shred
+function renderCalcBoardPickers() {
+  const atkEl = document.getElementById('calc-atk-board');
+  const defEl = document.getElementById('calc-def-board');
+  if (!state.units.length) {
+    atkEl.innerHTML = '';
+    defEl.innerHTML = '';
+    return;
+  }
+  const makeBtns = (role, selectedId) => `
+    <div class="text-[10px] uppercase font-bold text-slate-400 mb-1">On the Field (Priority)</div>
+    <div class="flex flex-wrap gap-1 mb-2">
+      ${state.units.map(u => {
+        const active = u.id === selectedId ? (role === 'atk' ? 'ring-1 ring-blue-400 bg-blue-600/40' : 'ring-1 ring-red-400 bg-red-600/40') : '';
+        const teamDot = u.team === 1 ? 'bg-blue-400' : 'bg-red-400';
+        return `<button onclick="pickBoardUnitForCalc(${u.id},'${role}')" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5 ${active}">
+          <span class="w-1.5 h-1.5 rounded-full ${teamDot}"></span>
+          <span class="text-white">${u.name}</span>
+          <span class="mono text-[9px] text-slate-400">${role==='atk'?'ATK '+u.atk:'HP '+u.hp}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+  atkEl.innerHTML = makeBtns('atk', calcAtkBoardId);
+  defEl.innerHTML = makeBtns('def', calcDefBoardId);
+}
+
+window.pickBoardUnitForCalc = (id, role) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  if (role === 'atk') calcAtkBoardId = id;
+  else calcDefBoardId = id;
+  setCalcUnit(u, role);
+  renderCalcBoardPickers();
+};
+
+const _origSetCalcUnit = setCalcUnit;
+setCalcUnit = function(u, role) {
+  if (!u.id) {
+    if (role === 'atk') calcAtkBoardId = null;
+    else calcDefBoardId = null;
+  }
+  _origSetCalcUnit(u, role);
+  renderCalcBoardPickers();
+};
+
+const _origCalculate = calculate;
+calculate = function() {
+  _origCalculate();
+  const type = document.getElementById('damage-type').value;
+  const shredNote = document.getElementById('calc-shred-note');
+  if (type === 'physical') shredNote.textContent = 'Shred: Defender loses −5 ARM after hit';
+  else if (type === 'magic') shredNote.textContent = 'Shred: Defender loses −5 RES after hit';
+  else shredNote.textContent = 'Tech damage: no ARM/RES shred';
+
+  const applyBtn = document.getElementById('apply-hit-btn');
+  const defUnit = state.units.find(u => u.id === calcDefBoardId);
+  if (defUnit) {
+    applyBtn.classList.remove('hidden');
+    applyBtn.textContent = `Apply Hit to ${defUnit.name} (HP & ${type==='physical'?'−5 ARM':type==='magic'?'−5 RES':'Tech'})`;
+  } else {
+    applyBtn.classList.add('hidden');
+  }
+};
+
+window.applyHitToBoard = () => {
+  const u = state.units.find(x => x.id === calcDefBoardId);
+  if (!u) return;
+  const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+  const type = document.getElementById('damage-type').value;
+  u.hp = Math.max(0, u.hp - dmg);
+  if (type === 'physical') u.arm = Math.max(0, u.arm - 5);
+  else if (type === 'magic') u.res = Math.max(0, u.res - 5);
+  renderBoardUnits();
+  renderTurnOrder();
+  drawBoard();
+  setCalcUnit(u, 'def');
+  renderCalcBoardPickers();
+};
+
+const _origSwitchTab = switchTab;
+switchTab = function(name) {
+  _origSwitchTab(name);
+  if (name === 'calc') renderCalcBoardPickers();
+  if (name === 'draft') { renderDraft(); renderPresets(); }
+};
+
+document.getElementById('draft-unit-search').addEventListener('input', renderDraftSearch);
+
 // Init
+loadPresets();
+renderDraftSearch();
+renderDraft();
+renderPresets();
 document.getElementById('db-count').textContent = DDA_UNITS.length;
 if (!loadState()) {
   applyHillPreset();
