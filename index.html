@@ -522,6 +522,10 @@
               <input type="number" id="crit_mod" value="1.25" step="0.05" class="input-dark w-20 mono text-right">
             </div>
             <div class="flex items-center justify-between">
+              <span class="text-slate-400">Hits (Shreds −5/hit)</span>
+              <input type="number" id="calc-hits" value="1" min="1" max="10" class="input-dark w-20 mono text-right">
+            </div>
+            <div class="flex items-center justify-between">
               <span class="text-slate-400">Elevation Bonus</span>
               <select id="elev-mod" class="input-dark w-32">
                 <option value="1">None (1.0x)</option>
@@ -560,6 +564,7 @@
         <div id="results" class="rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 p-5 text-center">
           <div class="text-xs uppercase tracking-wider text-slate-400">Estimated Damage</div>
           <div id="calc-final-dmg" class="text-5xl font-extrabold mono text-cyan-400 my-2">0</div>
+          <div id="calc-hits-breakdown" class="text-[11px] mono text-amber-300 mb-1 hidden"></div>
           <div id="calc-hp-after" class="text-xs text-slate-300"></div>
           <div id="calc-shred-note" class="text-[11px] text-amber-300 mt-2 font-medium"></div>
           <div id="calc-formula" class="mono text-[10px] text-slate-500 mt-2"></div>
@@ -1458,7 +1463,7 @@ document.querySelectorAll('.zeal-btn').forEach(b => b.addEventListener('click', 
 document.getElementById('add-round-btn').addEventListener('click', saveState);
 document.getElementById('reset-round-btn').addEventListener('click', saveState);
 
-const DDA_ITEMS = [{"name": "Ascan Dagger", "desc": "Ascan only: +15 Life Dmg", "category": "Regular Equipment"}, {"name": "Ascan Shield", "desc": "Ascan only: +25 Res -1 Pri. [Gain +1 Mve for 2 turns when you have lost 15 Res]", "category": "Regular Equipment"}, {"name": "Ascan Greaves", "desc": "Ascan only: +1 Mve -1 Pri. [Lose -1 Mve when you have lost 15 Res]", "category": "Regular Equipment"}, {"name": "Whirling Chakram", "desc": "N\u2019Z Only: -4 Pri +5 Atk. [After attacking, gain +1 Mve the next turn]", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Barbarian Pads", "desc": "N\u2019Z only: +15 Def, +10 Res", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Katana", "desc": "N\u2019Z only: +10 Melee Dmg", "category": "Regular Equipment"}, {"name": "Wu\u2019Zhou Sash", "desc": "N\u2019Z only: +1 Mve -2 Pri", "category": "Regular Equipment"}, {"name": "Forbidden Scroll", "desc": "N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Forbidden Shudou]", "category": "Regular Equipment"}, {"name": "Heavenly Scroll", "desc": "N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Sacred Style]", "category": "Regular Equipment"}, {"name": "Shadow Scroll", "desc": "N\u2019Z Gold+ or Balaryu only: -30 Res [This unit learns Shadow Dragon Palm]", "category": "Regular Equipment"}, {"name": "Teal Scroll", "desc": "N\u2019Z Gold+ or Wakou only: -30 Res [This unit learns Charge of the Tenacious Toughness]", "category": "Regular Equipment"}, {"name": "Wakou Oil", "desc": "Wakou only: +1 Pri. [This unit\u2019s first Melee attack against an enemy(s) will burn\ud83d\udd25]", "category": "Regular Equipment"}, {"name": "Wakou Ornament", "desc": "Wakou only: -3 Pri +1 Mve. [+1 Ammo]", "category": "Regular Equipment"}, {"name": "Wakou Emblem", "desc": "Wakou only: -1 Pri -25 Res. [ZEAL costs reduced by 2 for N\u2019Z, Wakou, and Drenlong Spells/Skills]", "category": "Regular Equipment"}, {"name": "Drenlong Decree", "desc": "Drenlong only: +3 Pri + 25 Res", "category": "Regular Equipment"}, {"name": "Collider Code Fragment", "desc": "Omnul- only: +10 Atk. [Surge on your 2nd turn]", "category": "Regular Equipment"}, {"name": "Sovereign Soulseed", "desc": "Asca only: +5 HP -1 Pri. [On CS gain +25 Arm]", "category": "Regular Equipment"}, {"name": "Raging Soulseed", "desc": "Asca only: +5 HP -1 Pri. [On CS gain +25 Atk]", "category": "Regular Equipment"}, {"name": "Big Iron Supply Crate", "desc": "Westril only: -1 Pri. [You can place a Supply Crate on a tile 8 tiles away from your spawn]", "category": "Regular Equipment"}, {"name": "Fish Barrel", "desc": "PWA & CTC only: -1 Pri. [You can place a Fish Barrel on a tile 6 tiles away from your spawn]", "category": "Regular Equipment"}, {"name": "Azure Dice", "desc": "Westril only: -2 Pri. [Your first Damaging skill of the game Crits]", "category": "Regular Equipment"}, {"name": "Magma Mace", "desc": "Ashen Isles OR Sand Band Only: -4 Stam, -1 Pri +25 Atk", "category": "Regular Equipment"}, {"name": "Grand Feather", "desc": "HH Only: -2 pri +1 Mve", "category": "Regular Equipment"}, {"name": "Blazing Bar", "desc": "+8 Max Stam. [This unit is burned\ud83d\udd25 each round start]", "category": "Regular Equipment"}, {"name": "Blazing Cartridge", "desc": "[+2 Ammo]. [This unit is burned\ud83d\udd25 each round start]", "category": "Regular Equipment"}, {"name": "Power Pick", "desc": "[Big Iron only: AOE attacks deal an extra 10 Dmg. -1 Pri]", "category": "Regular Equipment"}, {"name": "Flint", "desc": "[+10 Dmg to all \u201cSlash\u201d skills]", "category": "Regular Equipment"}, {"name": "Toothy Necklace", "desc": "N'C only: -2 Pri +20 Atk", "category": "Regular Equipment"}, {"name": "Eldritch Restraints", "desc": "Bosweydal Gold+ Only:  -100 Atk +55 Am +55 Res. [This unit cannot take recoil damage]", "category": "Regular Equipment"}, {"name": "Chaotic Orb", "desc": "Chaos Only: -1 Pri. [+10 dmg to Chaos skills]", "category": "Regular Equipment"}, {"name": "Ordered Orb", "desc": "Order Only: -1 Pri. [+10 dmg to Order skills]", "category": "Regular Equipment"}, {"name": "Logical Orb", "desc": "Logic Only: -1 Pri. [+10 dmg to Logic skills]", "category": "Regular Equipment"}, {"name": "Flowing Orb", "desc": "Flow Only: -1 Pri. [+10 dmg to Flow skills]", "category": "Regular Equipment"}, {"name": "Instinctive Orb", "desc": "Instinct Only: -1 Pri. [+10 dmg to Instinct skills]", "category": "Regular Equipment"}, {"name": "Passionate Orb", "desc": "Flow Only: -1 Pri. [+10 dmg to Passion skills]", "category": "Regular Equipment"}, {"name": "Vitaus Scalpel", "desc": "Vitaus Only: -1 Pri. [Bleed\ud83e\ude78 on melee skills]", "category": "Regular Equipment"}, {"name": "Vitaus Pauldrons", "desc": "Gaor or Vitaus Only: -2 Pri +10 Arm and 10 Res. [+5 Dmg to Order skills, if Vitaus]", "category": "Regular Equipment"}, {"name": "Vitaus Patches", "desc": "Vitaus Only: -1 Pri. [This unit\u2019s skills heal for an additional 20 hp]", "category": "Regular Equipment"}, {"name": "Vitaus Cloak", "desc": "Gaor Only: -1 Pri [This unit leans Emergency Blanket]", "category": "Regular Equipment"}, {"name": "Fusilvasa Crate", "desc": "Gaor Only: -3 Pri +4 Ammo", "category": "Regular Equipment"}, {"name": "Fusilvasa Gauntlet", "desc": "Gaor or Fusilvasa Only: -2 Pri +5 Atk [This unit learns Guard Break]", "category": "Regular Equipment"}, {"name": "Fusilvasa Sword Catcher", "desc": "Gaor or Fusilvasa only: [This unit learns Reckless Reposte]", "category": "Regular Equipment"}, {"name": "Bizkarta Badge", "desc": "Gaor or Bizkarta Only: -1 Pri. [Gain +2 Pri when an ally within 3 tiles is defeated]", "category": "Regular Equipment"}, {"name": "Silvery Helm", "desc": "Order Only: -2 Pri. [This unit\u2019s skills heals allies for an additional 15 hp]", "category": "Regular Equipment"}, {"name": "Mesin Engine A2", "desc": "Mesintanah Only: -5 Arm +2 Stam", "category": "Regular Equipment"}, {"name": "Mesin Engine R2", "desc": "Mesintanah Only: -5 Res +2 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Engine", "desc": "Pugilnator Only: +10 Stam. [This unit loses 2 stamina each round", "category": "Regular Equipment"}, {"name": "Pugilnator Gauntlet", "desc": "Pugilnator Only: +2 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Bracers", "desc": "Pugilnator Only: -5 Pri +4 Stam", "category": "Regular Equipment"}, {"name": "Pugilnator Cartridge", "desc": "Pugilnator Only: +3 Ammo", "category": "Regular Equipment"}, {"name": "Bartiz Hammer Arm", "desc": "Bartiz Only: -2 Pri -2 Stam +20 Atk", "category": "Regular Equipment"}, {"name": "Bartiz Dumbbell", "desc": "Gaor Only: -4 Stam. [The first Order attack used by this unit Dazes]", "category": "Regular Equipment"}, {"name": "Mesin Magnet", "desc": "True Mesin Only: -1 Pri. [This unit blocks the first Order skill targeted at it]", "category": "Regular Equipment"}, {"name": "Gorilla Wrench", "desc": "Azukum, Mesintanah, Or Elswenia Only: -10 Stam. [First tech damaging skill crits]", "category": "Regular Equipment"}, {"name": "Sniping Glass", "desc": "Mesintanah or Elswenia Only: -10 Res, -10 Arm. [Skills deal an extra 15 Dmg from 6+ Dis]", "category": "Regular Equipment"}, {"name": "Fist Bandages", "desc": "Passion Only: -1 Pri. [Passion skills with 50 Dmg cost 3 less stamina]", "category": "Regular Equipment"}, {"name": "Thorny Wrappings", "desc": "Life Only: -3 Pri [Melee skills against this unit have an added 10% recoil]", "category": "Regular Equipment"}, {"name": "Ammo Sachet", "desc": "Chaos: -2 pri. [+1 Ammo]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Sash", "desc": "-1 pri +35 Atk. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Shield", "desc": "-1 pri +50 Arm. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Vest", "desc": "-1 pri +50 Res. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Boots", "desc": "-1 pri +2 Mve. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Fool\u2019s Bracers", "desc": "-1 pri +6 stam. [This unit can only use the first active skill it used]", "category": "Regular Equipment"}, {"name": "Cursed Edge", "desc": "+60 Atk -60 HP. [When this unit defeats a unit it is stunned]", "category": "Regular Equipment"}, {"name": "Psionic Worm", "desc": "+25 Atk +25 Res. [This unit takes 20% recoil from damaging skills] [This unit gains the Psion F/C]", "category": "Regular Equipment"}, {"name": "Enchanted Bolts", "desc": "-1 Pri -5 Res. [+1 Ammo for every time this unit lands a critical hit]", "category": "Regular Equipment"}, {"name": "Westril's Compass", "desc": "Westril only: -1 Pri. [+1 Mve when an enemy unit is within 3 tiles]", "category": "Regular Equipment"}, {"name": "Ashen Brand", "desc": "Ashen Isles Only: -1 Pri. [When this unit applies burn, deal an additional 5 Dmg]", "category": "Regular Equipment"}, {"name": "Sand-Sculpted Idol", "desc": "Sand Band Only: -1 Pri. [+15 Res to all allied units within 2 tiles]", "category": "Regular Equipment"}, {"name": "Hunter's Net", "desc": "HH Only: -1 Pri. [When this unit deals damage with a ranged attack, the target is slowed for 1 turn]", "category": "Regular Equipment"}, {"name": "Big Iron Plating", "desc": "Big Iron Only: -1 Pri +15 Arm. [This unit cannot be moved by enemy skills]", "category": "Regular Equipment"}, {"name": "Coastal Harpoon", "desc": "PWA & CTC Only: -1 Pri +10 Atk. [Skills deal an additional 10 Dmg to targets with 50% or less HP]", "category": "Regular Equipment"}, {"name": "N'C's Charm", "desc": "N'C only: -1 Pri. [When this unit critically hits, heal for 10 HP]", "category": "Regular Equipment"}, {"name": "Orball*", "desc": "Joti, Baller, Brasher, Jammer only If the wielder is a Baller: +2 Pri If the wielder is a Jammer: +1 Mve If the wielder is a Brasher: +50 Res +50 Def If the wielder is Joti: +50 Atk If the wielder is not a Baller, Jammer, Brasher, or Joti: -5 Pri -2 Mve [On Equip recover 4 stam]", "category": "Epic Equipment"}, {"name": "Mask of Oda", "desc": "Oda only: +20 Atk [If the unit has a Will of- Skill they gain 5 Atk per enemy unit]", "category": "Epic Equipment"}, {"name": "Violun Matrix*", "desc": "Violun only: +1 Mve [The unit gain 5 Atk per enemy unit]", "category": "Epic Equipment"}, {"name": "Reokul\u2019s Cursed Blade*", "desc": "Gold+ Only: +30 Atk, -10 Stam, -50 HP [This unit is undead]", "category": "Epic Equipment"}, {"name": "Coin of Logos*", "desc": "Logic Only: -1 pri [The first coin toss issued by this unit is heads]", "category": "Epic Equipment"}, {"name": "Shiv of Shadows*", "desc": "Gold+ Only: +20 Atk [All of this unit\u2019s attacks from stealth are now crits instead]", "category": "Epic Equipment"}, {"name": "Vampiric Cestus", "desc": "Ciprian Talavas only: +5 Atk +1 Pri [Heal for 5 HP every time you damage a target, if the target is bleeding, heal for 10 instead]", "category": "Signature Supports"}, {"name": "Shambling Scabbard", "desc": "Chadoon Al-Sayf only: +50 Atk -3 Pri [This unit\u2019s skills will always crit targets which have defeated an ally]", "category": "Signature Supports"}, {"name": "Heaven\u2019s Hawk", "desc": "Killer Kushizu only: +20 Atk +3 Pri [This unit gains a 50 hp shield until the end of the round when it defeats a unit]", "category": "Signature Supports"}, {"name": "Swift Stone", "desc": "Thuris only: +20 Atk +2 Mve -10 HP", "category": "Signature Supports"}, {"name": "Titan Stone", "desc": "Thuris only: +20 Atk -2 Mve +35 HP [Learns Giant Juggernaut[b]]", "category": "Signature Supports"}, {"name": "Storm Stone", "desc": "Thuris only: +40 Atk +1 Mve -35 HP [Learns Storm Step[c] ]", "category": "Signature Supports"}, {"name": "Trouble Shootah", "desc": "Kommanduh Ejashaki +20 Atk +1 Mve [Learns Bursting Bombardment[d]]", "category": "Signature Supports"}];
+const DDA_ITEMS = [{"name":"Aerosol Thrusters","desc":"Canister Club only: +1 Mve -10 HP. [Ranged skills gain +1 Dis]","category":"Canister Club Equipment"},{"name":"Ammo Sachet","desc":"Chaos: -2 pri. [+1 Ammo]","category":"General/Universal Equipment"},{"name":"Ancient Scar","desc":"K\u2019C or Suregi only: -20 HP +10 Attack +10 Res","category":"Other Faction Specifics"},{"name":"Apex Maw Guard","desc":"Gnoll only: -2 Stam +15 Atk. [This unit's Melee Burst skills have a 10% chance to apply Mare for 1 turn]","category":"Gnoll Equipment"},{"name":"Ascan Dagger","desc":"Ascan only: +15 Life Dmg","category":"Ascan Equipment"},{"name":"Ascan Greaves","desc":"Ascan only: +1 Mve -1 Pri. [Lose -1 Mve when you have lost 15 Res]","category":"Ascan Equipment"},{"name":"Ascan Shield","desc":"Ascan only: +25 Res -1 Pri. [Gain +1 Mve for 2 turns when you have lost 15 Res]","category":"Ascan Equipment"},{"name":"Ashen Brand","desc":"Ashen Isles Only: -1 Pri. [When this unit applies burn, deal an additional 5 Dmg]","category":"Other Faction Specifics"},{"name":"Axiom Coder","desc":"Logos Only: -1 Mve +10 Res. [The first Logic skill used each round deals an additional 15 Dmg]","category":"Logos Equipment"},{"name":"Azure Dice","desc":"Westril only: -2 Pri. [Your first Damaging skill of the game Crits]","category":"Westril & Big Iron Equipment"},{"name":"Bartiz Dumbbell","desc":"Gaor Only: -4 Stam. [The first Order attack used by this unit Dazes]","category":"Gaor & Sortille Equipment"},{"name":"Bartiz Hammer Arm","desc":"Bartiz Only: -2 Pri -2 Stam +20 Atk","category":"Other Faction Specifics"},{"name":"Bartiz \u201cEssence\u201d","desc":"Gaor Only: -3 Pri -25 Res +8 Stam","category":"Gaor & Sortille Equipment"},{"name":"Bear Totem","desc":"K\u2019C or Suregi only: +2 Pri. [Allied K'C units within 3 tiles gain +10 Arm and +10 Res\\]","category":"Other Faction Specifics"},{"name":"Big Iron Plating","desc":"Big Iron Only: -2 Pri +30 Arm. [This unit cannot be moved by enemy skills]","category":"Westril & Big Iron Equipment"},{"name":"Big Iron Supply Crate","desc":"Westril only: -1 Pri. [You can place a Supply Crate on a tile 8 tiles away from your spawn]","category":"Westril & Big Iron Equipment"},{"name":"Bizkarta Badge","desc":"Gaor or Bizkarta Only: -1 Pri. [Gain +2 Pri when an ally within 3 tiles is defeated]","category":"Gaor & Sortille Equipment"},{"name":"Blazing Bar","desc":"+8 Max Stam. [This unit is burned\ud83d\udd25 each round start]","category":"General/Universal Equipment"},{"name":"Blazing Cartridge","desc":"[+2 Ammo]. [This unit is burned\ud83d\udd25 each round start]","category":"General/Universal Equipment"},{"name":"Bloodstained Bandana","desc":"Underground only: -2 Stam +2 Pri. [After damaging an enemy with a Chaos skill, heal for 15 HP]","category":"Underground & Damned Descent Equipment"},{"name":"Boarding Axe","desc":"Skyrate Instinct Only: +15 Atk -10 HP. [When this unit defeats an enemy with a Melee skill, gain +1 Mve for 2 turns]","category":"Skyrate Equipment"},{"name":"Canister Club Headband","desc":"Canister Club only: -1 Pri +10 Atk. [When this unit uses a Tech skill, gain +5 Res]","category":"Canister Club Equipment"},{"name":"Captive's Ration","desc":"Slavetrade Only: -1 Pri. [Heal for 10 HP at the start of each round]","category":"Other Faction Specifics"},{"name":"Cavern Climbers","desc":"Underground only: +1 Mve. -10 Res. [This unit ignores movement penalties from Elevated Terrain]","category":"Underground & Damned Descent Equipment"},{"name":"Chaotic Orb","desc":"Chaos Only: -1 Pri. [+10 dmg to Chaos skills]","category":"General/Universal Equipment"},{"name":"Chemical Catalyst","desc":"Canister Club only: -2 Pri +15 Res. [When this unit applies a status effect, the duration is increased by 1 turn]","category":"Canister Club Equipment"},{"name":"Chlal\u2019s Charm","desc":"K'C only: -1 Pri. [When this unit critically hits, heal for 30 HP]","category":"Other Faction Specifics"},{"name":"Chlal\u2019s Totem","desc":"K'C only: -2 Pri. [Allied K'C units within 3 tiles gain +5 Arm and +5 Res]","category":"Other Faction Specifics"},{"name":"Chlal\u2019s Warpaint","desc":"K'C only: +2 Mve. [This unit deals -10 Dmg with Flow skills]","category":"Other Faction Specifics"},{"name":"Coastal Harpoon","desc":"PWA & CTC Only: -2 Pri +10 Atk. [Skills deal an additional 10 Dmg to targets with 50% or less HP]","category":"Other Faction Specifics"},{"name":"Coin of Logos*","desc":"Logic Only: -1 pri [The first coin toss issued by this unit is heads]","category":"Epic Equipment"},{"name":"Collider Code Fragment","desc":"Omnul- only: +10 Atk. [Surge on your 2nd turn]","category":"Other Faction Specifics"},{"name":"Colonial Hat","desc":"Vuchod only: -1 Pri +10 Res. [When this unit defeats an enemy, gain +5 HP]","category":"Vuchod Equipment"},{"name":"Containment Vest","desc":"Canister Club only: +15 Arm -5 Atk. [This unit is immune to Poison and Bleed effects]","category":"Canister Club Equipment"},{"name":"Corrupting Grog","desc":"Underground or Damned Descent only: -1 Pri. [At the start of each round, gain +1 Stam and have a 33% chance to become Corrupted for 1 turn]","category":"Underground & Damned Descent Equipment"},{"name":"Cull Spike","desc":"Gnoll only: -1 Pri. [Instinct skills deal an additional 10 Dmg to targets with 50% or less HP]","category":"Gnoll Equipment"},{"name":"Cursed Edge","desc":"Occult Only: +50 Atk -60 HP. [When this unit defeats a unit it is stunned]","category":"General/Universal Equipment"},{"name":"Cursed Vial","desc":"Damned Descent only: -30 HP +1 Mve. [When this unit applies Corrupt, gain +1 ZEAL]","category":"Underground & Damned Descent Equipment"},{"name":"Damned Plating","desc":"Damned Descent only: +30 Res -2 Pri. [This unit takes 10 less Dmg from Order skills]","category":"Underground & Damned Descent Equipment"},{"name":"Deductive Monocle","desc":"Logos Only: -2 Stam +1 Pri. [When this unit uses a non-damaging skill, reduce the cost of the next damaging Logic skill by 2]","category":"Logos Equipment"},{"name":"Desert Hunter\u2019s Bow","desc":"Subankat only: +10 Atk -1 Pri. [Ranged skills gain +5 Dmg to targets that have moved this turn]","category":"Subankat Equipment"},{"name":"Devourer's Tooth","desc":"Gnoll only: +10 Atk -5 Res. [When this unit defeats an enemy, heal for an additional 15 HP]","category":"Gnoll Equipment"},{"name":"Dispenser Gauntlet","desc":"Canister Club Tech Only: -1 Mve +10 Dmg. [Tech skills deal an additional 5 Dmg for each tile moved this turn]","category":"Canister Club Equipment"},{"name":"Drenlong Decree","desc":"Drenlong only: +3 Pri + 25 Res","category":"N\u2019Z & Wakou Equipment"},{"name":"Dune Runner Boots","desc":"Subankat only: +1 Mve -10 HP. [After moving 4+ tiles, the next skill used costs 2 less stamina]","category":"Subankat Equipment"},{"name":"Eldritch Restraints","desc":"Bosweydal Gold+ Only:  -100 Atk +55 Am +55 Res. [This unit cannot take recoil damage]","category":"General/Universal Equipment"},{"name":"Enchanted Bolts","desc":"-1 Pri -5 Res. [+1 Ammo for every time this unit lands a critical hit]","category":"General/Universal Equipment"},{"name":"Enforcer Baton","desc":"Gold+ Enforcer only: +15 Atk. [This unit's damaging skills have a 25% chance to apply Daze for 1 turn]","category":"Other Faction Specifics"},{"name":"Enforcer Boots","desc":"Enforcer only: +1 Mve. [This unit ignores movement debuffs from enemy skills]","category":"Other Faction Specifics"},{"name":"Enforcer Gloves","desc":"Enforcer only: -1 Pri. [When this unit uses a tech damage skill, gain +15 Arm for 1 turn]","category":"Other Faction Specifics"},{"name":"Enforcer Plate","desc":"Enforcer only: +2 Pri +20 Arm.","category":"Other Faction Specifics"},{"name":"Enforcer Visor","desc":"Enforcer only: -2 Pri +10 Res. [This unit ignores stealth]","category":"Other Faction Specifics"},{"name":"Engrazia\u2019s Teachings","desc":"Sortille only: +3 Pri -20 Res [This unit learns Chaining Bolt]","category":"Gaor & Sortille Equipment"},{"name":"Filter Mask","desc":"Canister Club only: -1 Pri. [At the start of each round, remove one negative status effect]","category":"Canister Club Equipment"},{"name":"Fish Barrel","desc":"PWA & CTC only: -1 Pri. [You can place a Fish Barrel on a tile 6 tiles away from your spawn]","category":"Other Faction Specifics"},{"name":"Fist Bandages","desc":"Passion Only: -1 Pri. [Passion skills with 50 Dmg cost 3 less stamina]","category":"General/Universal Equipment"},{"name":"Flint","desc":"[+10 Dmg to all \u201cSlash\u201d skills]","category":"General/Universal Equipment"},{"name":"Flowing Orb","desc":"Flow Only: -1 Pri. [+10 dmg to Flow skills]","category":"General/Universal Equipment"},{"name":"Fool\u2019s Boots","desc":"-2 pri +2 Mve. [This unit can only use the first active skill it used]","category":"General/Universal Equipment"},{"name":"Fool\u2019s Bracers","desc":"-2 pri +6 stam. [This unit can only use the first active skill it used]","category":"General/Universal Equipment"},{"name":"Fool\u2019s Sash","desc":"-2 pri +35 Atk. [This unit can only use the first active skill it used]","category":"General/Universal Equipment"},{"name":"Fool\u2019s Shield","desc":"-2 pri +50 Arm. [This unit can only use the first active skill it used]","category":"General/Universal Equipment"},{"name":"Fool\u2019s Vest","desc":"-2 pri +50 Res. [This unit can only use the first active skill it used]","category":"General/Universal Equipment"},{"name":"Forbidden Scroll","desc":"N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Forbidden Shudou]","category":"N\u2019Z & Wakou Equipment"},{"name":"Fresh Horse Blood","desc":"K\u2019C only: -10 HP [This unit recovers an extra 2 stamina each turn]","category":"Other Faction Specifics"},{"name":"Fusilvasa Cannon","desc":"Gaor or Fusilvasa Only: -3 Pri +20 Atk [This unit gains +1 Ammo when it defeats an enemy unit]","category":"Gaor & Sortille Equipment"},{"name":"Fusilvasa Crate","desc":"Gaor Only: -3 Pri +4 Ammo","category":"Gaor & Sortille Equipment"},{"name":"Fusilvasa Gauntlet","desc":"Gaor or Fusilvasa Only: -2 Pri +5 Atk [This unit learns Guard Break]","category":"Gaor & Sortille Equipment"},{"name":"Fusilvasa Sword Catcher","desc":"Gaor or Fusilvasa only: +1 Pri  [This unit learns Reckless Reposte]","category":"Gaor & Sortille Equipment"},{"name":"Gnoll Grapple Chain","desc":"Gnoll Logic Only: +10 Res. [After applying Grapple, reduce the CD of the next Instinct skill by 2]","category":"Gnoll Equipment"},{"name":"Gorilla Wrench","desc":"Azukum, Mesintanah, Or Elswenia Only: -10 Stam. [First tech damaging skill crits]","category":"Other Faction Specifics"},{"name":"Grand Feather","desc":"HH Only: -2 pri +1 Mve","category":"Other Faction Specifics"},{"name":"Grappling Hook Gauntlet","desc":"Skyrate only: +10 Atk -5 Res. [Melee skills gain the Leap keyword]","category":"Skyrate Equipment"},{"name":"Gym Membership","desc":"Gaor, Joti, or Bartiz Only: +1 Pri -4 Stam +1 Mve","category":"Gaor & Sortille Equipment"},{"name":"Hawk Totem","desc":"K\u2019C or Suregi only: +2 Pri [Allied K'C units within 3 tiles gain +5 Dmg to ranged skills]","category":"Other Faction Specifics"},{"name":"Hawking Glove","desc":"K\u2019C only: +2 Pri [Teach this unit Familiar War Hawk]","category":"Other Faction Specifics"},{"name":"Heavenly Scroll","desc":"N\u2019Z Silver+ or Balaryu only: -30 Res [This unit learns a random Sacred Style]","category":"N\u2019Z & Wakou Equipment"},{"name":"Heaven\u2019s Hawk","desc":"Killer Kushizu only: +20 Atk +3 Pri [This unit gains a 50 hp shield until the end of the round when it defeats a unit]","category":"Signature Supports"},{"name":"Heiji's Golden Pistol*","desc":"Gold+ Enforcers only: +3 Pri -10 Res. [The first Ranged skill used by this unit each round is a critical hit] Ingonyama's Lion Pelt*: Ingonyama* only: +2 Pri +15 Atk. [When this unit uses Marked for Death, all attacks against the marked target gain an additional +10 Dmg for the round] Izingulube's Ritual Glaive*: Izingulube* only: +20 Atk -1 Mve. [Glaive Dance hits an additional time but costs 3 more stamina] Ingwe's Shadow Grass*: Ingwe* only: -1 Pri +2 Stam. [Ambush Areas placed by this unit are not consumed when an allied unit completes their action sequence on them.]","category":"Epic Equipment"},{"name":"Helm of Dread","desc":"Gold+ Dreadlords only: +15 Atk +15 HP +15 Res","category":"Other Faction Specifics"},{"name":"Horse Totem","desc":"K\u2019C or Suregi only: -2 Pri. [Allied K'C units within 3 tiles gain +1 Mve and +10 Arm]","category":"Other Faction Specifics"},{"name":"Hose Whip","desc":"Canister Club Passion Only: +10 Atk -1 Pri. [Melee skills apply -1 Mve on target(s) for 1 turn]","category":"Canister Club Equipment"},{"name":"Hunter's Net","desc":"HH Only: -1 Pri. [When this unit deals damage with a ranged attack, loses -1 Mve for 1 turn]","category":"Other Faction Specifics"},{"name":"Hunter's Whistle","desc":"Gnoll only: -1 Pri. [When this unit uses Predator's Pursuit, gain +5 Atk for 1 turn]","category":"Other Faction Specifics"},{"name":"Hunting Trophy","desc":"Gnoll only: -1 Pri. [When this unit applies Hunter's Mark, gain +1 Mve for 1 turn]","category":"Gnoll Equipment"},{"name":"Industrial Goggles","desc":"Vuchod only: +1 Pri -10 Res. [This unit ignores stealth]","category":"Vuchod Equipment"},{"name":"Instinctive Orb","desc":"Instinct Only: -1 Pri. [+10 dmg to Instinct skills]","category":"General/Universal Equipment"},{"name":"Inventor's Blueprint","desc":"Vuchod only: -3 Pri. [This unit learns a random Tattered Tactic skill]","category":"Vuchod Equipment"},{"name":"Iron Chain Collar","desc":"Underground only: +20 Arm -1 Mve. [This unit is immune to Knockback and Slip effects]","category":"Underground & Damned Descent Equipment"},{"name":"Jet-Fueled Boots","desc":"Skyrate only: +1 Mve -2 Stam. [If this unit moves 4+ spaces and uses a Dash skill, the skill gains +30 Dmg]","category":"Skyrate Equipment"},{"name":"Kamille's True Sight Lens*","desc":"Crackshot Kamille only: -1 Mve +3 Ammo. [This unit's critical hits deal 1.5x damage instead of 1.25x]","category":"Epic Equipment"},{"name":"Kireju Oil","desc":"WWW only: -1 Pri +1 Mve -20 Res [This unit\u2019s melee skills are changed to Life]","category":"Other Faction Specifics"},{"name":"Kireju Scroll","desc":"WWW and Wakou Only: -2 Pri -1 Mve [This unit learns Kireju Combo]","category":"Other Faction Specifics"},{"name":"Kireju Whistler","desc":"WWW only: -20 Atk +2 Ammo [This unit\u2019s ranged skills gain +20 Dmg]","category":"Other Faction Specifics"},{"name":"Lavender Inscriptions","desc":"Sortille and Occult Only: -1 Pri [This unit takes -20 Dmg from Chaos skills]","category":"Gaor & Sortille Equipment"},{"name":"Lilac Lantern","desc":"Gaor and Sortille Only: -2 Pri. [This unit deals +10 Dmg with Chaos skills]","category":"Gaor & Sortille Equipment"},{"name":"Logical Orb","desc":"Logic Only: -1 Pri. [+10 dmg to Logic skills]","category":"General/Universal Equipment"},{"name":"Magenta Mantle","desc":"Gaor and Sortille Only: -1 Mve. [Teach this unit Tainted Travel]","category":"Gaor & Sortille Equipment"},{"name":"Magma Mace","desc":"Ashen Isles OR Sand Band Only: -4 Stam, -1 Pri +25 Atk","category":"General/Universal Equipment"},{"name":"Mask of Oda","desc":"Oda only: +20 Atk [If the unit has a Will of- Skill they gain 5 Atk per enemy unit]","category":"Epic Equipment"},{"name":"Mechanist's Toolkit","desc":"Skyrate Logic Only: -2 Pri. [This unit's Tech skills deal an additional 10 Dmg. Reduce CD of all Tech skills by 1]","category":"Skyrate Equipment"},{"name":"Medic's Satchel","desc":"Vuchod only: -1 Pri. [This unit's healing skills heal for an additional 10 HP]","category":"Vuchod Equipment"},{"name":"Mercenary's Contract","desc":"Slavetrade Only: -2 Pri. [Allied Slavetrade units within 3 tiles deal +5 Dmg]","category":"Other Faction Specifics"},{"name":"Merchant's Scales","desc":"Vuchod only: -4 Pri. [This unit has its ZEAL costs reduced by 1]","category":"Vuchod Equipment"},{"name":"Mesin Engine A2","desc":"Mesintanah Only: -5 Arm +2 Stam","category":"Other Faction Specifics"},{"name":"Mesin Engine R2","desc":"Mesintanah Only: -5 Res +2 Stam","category":"Other Faction Specifics"},{"name":"Mesin Magnet","desc":"True Mesin Only: -1 Pri. [This unit blocks the first Order skill targeted at it]","category":"Other Faction Specifics"},{"name":"Mirage Disc","desc":"Subankat Flow Only: -1 Pri. [When this unit is targeted by a ranged skill, gain +15 Res for 1 turn]","category":"Subankat Equipment"},{"name":"N'C's Charm","desc":"N'C only: -1 Pri. [When this unit critically hits, heal for 10 HP]","category":"Other Faction Specifics"},{"name":"Navigator's Compass","desc":"Vuchod only: -1 Pri. [This unit gains +1 Dis and Odis to all of its skills]","category":"Vuchod Equipment"},{"name":"Oasis Flask","desc":"Subankat only: -1 Pri. [When this unit uses a healing skill, heal an additional 10 HP]","category":"Subankat Equipment"},{"name":"Orball*","desc":"Joti, Baller, Brasher, Jammer only If the wielder is a Baller: +2 Pri If the wielder is a Jammer: +1 Mve If the wielder is a Brasher: +50 Res +50 Def If the wielder is Joti: +50 Atk If the wielder is not a Baller, Jammer, Brasher, or Joti: -5 Pri -2 Mve [On Equip recover 4 stam]","category":"Epic Equipment"},{"name":"Ordered Orb","desc":"Order Only: -1 Pri. [+10 dmg to Order skills]","category":"General/Universal Equipment"},{"name":"Pack Signal Drum","desc":"Gnoll only: -2 Stam +1 Pri. [Allied Gnoll units within 3 tiles that have Hunter's Mark deal +10 Dmg]","category":"Gnoll Equipment"},{"name":"Passionate Orb","desc":"Flow Only: -1 Pri. [+10 dmg to Passion skills]","category":"General/Universal Equipment"},{"name":"Philosopher's Stone","desc":"Logos Only: +1 Pri -10 HP. [Allied units within 3 tiles with a Logic skill gain +10 Dmg to that skill]","category":"Logos Equipment"},{"name":"Pit-Fighter's Bracers","desc":"Underground only: +15 Atk -1 Pri. [Melee skills gain the Hold keyword]","category":"Underground & Damned Descent Equipment"},{"name":"Power Pick","desc":"Big Iron only [AOE attacks deal an extra 10 Dmg. -1 Pri]","category":"Westril & Big Iron Equipment"},{"name":"Pressurized Boots","desc":"Canister Club only: -2 Stam +1 Pri. [When this unit uses a Dash skill, recover 2 Stamina]","category":"Canister Club Equipment"},{"name":"Psionic Worm","desc":"+25 Atk +25 Res. [This unit takes 20% recoil from damaging skills] [This unit gains the Psion F/C]","category":"General/Universal Equipment"},{"name":"Pugilnator Bracers","desc":"Pugilnator Only: -5 Pri +4 Stam","category":"Other Faction Specifics"},{"name":"Pugilnator Cartridge","desc":"Pugilnator Only: +3 Ammo","category":"Other Faction Specifics"},{"name":"Pugilnator Engine","desc":"Pugilnator Only: +10 Stam. [This unit loses 2 stamina each round]","category":"Other Faction Specifics"},{"name":"Pugilnator Gauntlet","desc":"Pugilnator Only:  +10 Atk +2 Stam","category":"Other Faction Specifics"},{"name":"Raging Soulseed","desc":"Asca only: +5 HP -1 Pri. [On CS gain +25 Atk]","category":"Other Faction Specifics"},{"name":"Randall's Sheriff Badge*","desc":"Roundhouse Randall only: +2 Pri +20 Arm. [When this unit successfully applies Stun or Knock Up, gain +1 Mve for 2 turns]","category":"Signature Supports"},{"name":"Rational Bracers","desc":"Logos Only: +15 Arm -5 Atk. [This unit is immune to Daze and Stun effects]","category":"Logos Equipment"},{"name":"Re-purposed Tank","desc":"Canister Club only: +1 Ammo -2 Pri. [After using a Ranged skill, gain +1 Mve for 1 turn]","category":"Canister Club Equipment"},{"name":"Reckless Rigging","desc":"Skyrate Only: -1 Pri. [+1 Ammo. When this unit uses an active skill, take 5 HP recoil]","category":"Skyrate Equipment"},{"name":"Relief Valve","desc":"Canister Club only: +20 HP -1 Pri. [When this unit's HP drops below 50%, heal for 10 HP]","category":"Canister Club Equipment"},{"name":"Reokul\u2019s Cursed Blade*","desc":"Gold+ Only: +30 Atk, -10 Stam, -50 HP [This unit is undead]","category":"Epic Equipment"},{"name":"Sand-Sculpted Idol","desc":"Sand Band Only: -1 Pri. [+15 Res to all allied units within 2 tiles]","category":"Other Faction Specifics"},{"name":"Sand-Weave Cloak","desc":"Subankat only: +10 Arm +10 Res -5 Atk. [This unit is immune to Slow and Root effects]","category":"Subankat Equipment"},{"name":"Sanguine Attachment","desc":"WWW and Wanderer only: +1 Pri -5 Arm -5 Res [This unit learns Killer Kireju]","category":"Other Faction Specifics"},{"name":"Sanguine Cestus","desc":"Underground Passion Only: -1 Mve +10 Atk. [This unit's Passion skills apply Bleed for 1 turn]","category":"Underground & Damned Descent Equipment"},{"name":"Scaled Scroll","desc":"N\u2019Z Gold+ Drenlong only: -2 Mve [This unit learns Drenlong Meditation]","category":"N\u2019Z & Wakou Equipment"},{"name":"Scavenger's Pouch","desc":"Gnoll only: -1 Pri. [When an allied unit within 3 tiles defeats an enemy, recover 1 Stamina]","category":"Gnoll Equipment"},{"name":"Scorpion Sting","desc":"Subankat Instinct Only: +1 Pri -15 Arm. [Melee skills apply Poison for 1 turn]","category":"Subankat Equipment"},{"name":"Settler's Axe","desc":"Vuchod only: -2 Pri +20 Atk. [This unit gains +2 Stamina on kill]","category":"Vuchod Equipment"},{"name":"Shackles of the Enslaved","desc":"Slavetrade Only: -1 Pri. [When this unit defeats an enemy, gain +1 Mve for 3 rounds]","category":"Other Faction Specifics"},{"name":"Shadow Scroll","desc":"N\u2019Z Gold+ or Balaryu only: -30 Res [This unit learns Shadow Dragon Palm]","category":"N\u2019Z & Wakou Equipment"},{"name":"Shambling Scabbard","desc":"Chadoon Al-Sayf only: +50 Atk -3 Pri [This unit\u2019s skills will always crit targets which have defeated an ally]","category":"Signature Supports"},{"name":"Shiv of Shadows*","desc":"Gold+ Only: +20 Atk [All of this unit\u2019s attacks from stealth are now crits instead]","category":"Epic Equipment"},{"name":"Silvery Helm","desc":"Order Only: -2 Pri. [This unit\u2019s skills heals allies for an additional 15 hp]","category":"General/Universal Equipment"},{"name":"Sky-Gem Compass","desc":"Skyrate only: +1 Mve -1 Pri. [When this unit uses a Prep skill, gain +1 Dis to the next ranged skill used this round]","category":"Skyrate Equipment"},{"name":"Skyway Map","desc":"Skyrate Order Only: -1 Pri. [+5 Dmg to all ranged skills. Allies within 3 tiles gain +5 Arm]","category":"Skyrate Equipment"},{"name":"Sniping Glass","desc":"Mesintanah or Elswenia Only: -10 Res, -10 Arm. [Skills deal an extra 15 Dmg from 6+ Dis]","category":"Other Faction Specifics"},{"name":"Sortille \u201cEssence\u201d","desc":"Gaor Only: -2 Pri +30 Res -4 Stam","category":"Gaor & Sortille Equipment"},{"name":"Sovereign Soulseed","desc":"Asca only: +5 HP -1 Pri. [On CS gain +25 Arm]","category":"Other Faction Specifics"},{"name":"Spelunker's Torch","desc":"Underground or Occult only: -1 Pri. [This unit ignores Stealth and deals an additional 10 Dmg to Undead units]","category":"Underground & Damned Descent Equipment"},{"name":"Stalking Visor","desc":"Gnoll only: -2 Pri +1 Mve. [When this unit is in Stealth, gain +15 Atk]","category":"Gnoll Equipment"},{"name":"Steam Stone","desc":"Vuchod only: +10 Atk -5 Arm. [This unit's tech skills deal an additional 10 Dmg]","category":"Vuchod Equipment"},{"name":"Stoneburg's Gauntlet","desc":"Underground only: +25 Atk -5 Arm. [When this unit uses a Grapple skill, it costs 3 less stamina]","category":"Underground & Damned Descent Equipment"},{"name":"Storm Stone","desc":"Thuris only: +40 Atk +1 Mve -35 HP [Learns Storm Step ]","category":"Signature Supports"},{"name":"Storm Style Scroll","desc":"WWW and Vagabond only: -1 Pri +10 Res [This unit learns learns Storm Style Iaido]","category":"Other Faction Specifics"},{"name":"Subankat Talisman","desc":"Subankat only: -1 Pri +10 Res. [When this unit uses a Flow skill, gain +1 Mve for 1 turn]","category":"Subankat Equipment"},{"name":"Sun-Kissed Bracers","desc":"Subankat only: -2 Stam +15 Atk. [Flow skills deal an additional 10 Dmg to targets with less than 50% HP]","category":"Subankat Equipment"},{"name":"Swift Stone","desc":"Thuris only: +20 Atk +2 Mve -10 HP","category":"Signature Supports"},{"name":"Teal Scroll","desc":"N\u2019Z Gold+ or Wakou only: -30 Res [This unit learns Tenacious Toughness]","category":"N\u2019Z & Wakou Equipment"},{"name":"Theorems Scroll","desc":"Logos Only: -1 Pri. [When this unit deals damage with a Logic skill, apply Exposed for 1 turn]","category":"Logos Equipment"},{"name":"Thorny Wrappings","desc":"Life Only: -3 Pri [Melee skills against this unit have an added 10% recoil]","category":"General/Universal Equipment"},{"name":"Titan Stone","desc":"Thuris only: +20 Atk -2 Mve +35 HP [Learns Giant Juggernaut]","category":"Signature Supports"},{"name":"Toothy Necklace","desc":"N'C only: -2 Pri +20 Atk","category":"Other Faction Specifics"},{"name":"Tough Hide Patch","desc":"Gnoll only: +20 Arm -1 Mve. [When this unit is hit by a damaging skill, the attacker is marked by Hunter's Mark for 1 turn]","category":"Gnoll Equipment"},{"name":"Trader's Ledger","desc":"Slavetrade Only: -1 Pri. [When an allied unit within 3 tiles is defeated, gain +1 ZEAL]","category":"Other Faction Specifics"},{"name":"Trouble Shootah","desc":"Kommanduh Ejashaki +20 Atk +1 Mve [Learns Bursting Bombardment] Manqoba's Royal Mantle*: Manqoba (Chosen) only: +3 Pri -1 Mve. [The Iqhinga skill chosen by Iqhinga Mastery costs 3 less stamina] Bang's Lightning Reflexes*: Spar-King Daok Bang only: +2 Pri -1 Stam. [When this unit uses a Bang Style skill, reduce the cooldown of Bang Reflex 2 by 2] Kuome's Heated Fist*: Spar-King Dabul Kuome only: +20 Atk +1 Stam. [When this unit applies Burn to a target, gain +1 Mve for 2 turns]","category":"Signature Supports"},{"name":"Vampiric Cestus","desc":"Ciprian Talavas only: +5 Atk +1 Pri [Heal for 5 HP every time you damage a target, if the target is bleeding, heal for 10 instead]","category":"Signature Supports"},{"name":"Vaporizer Ammo","desc":"Skyrate Passion Only: -2 Arm +1 Ammo. [This unit's Tech skills have a 25% chance to burn\ud83d\udd25 the target]","category":"Skyrate Equipment"},{"name":"Violet Dust","desc":"Sortille only: -1 Pri -10 Res. [This unit gains +1 Mve when it uses a Chaos skill]","category":"Gaor & Sortille Equipment"},{"name":"Violet Egg","desc":"Sortille only: +1 Pri -10 Res [This unit learns a random Purple Pet skill]","category":"Gaor & Sortille Equipment"},{"name":"Violun Matrix*","desc":"Violun only: +1 Mve [The unit gain 5 Atk per enemy unit]","category":"Epic Equipment"},{"name":"Vitaus Cloak","desc":"Gaor Only: -1 Pri [This unit leans Emergency Blanket]","category":"Gaor & Sortille Equipment"},{"name":"Vitaus Patches","desc":"Vitaus Only: -1 Pri. [This unit\u2019s skills heal for an additional 20 hp]","category":"Other Faction Specifics"},{"name":"Vitaus Pauldrons","desc":"Gaor or Vitaus Only: -2 Pri +10 Arm and 10 Res. [+5 Dmg to Order skills, if Vitaus]","category":"Gaor & Sortille Equipment"},{"name":"Vitaus Scalpel","desc":"Vitaus Only: -1 Pri. [Bleed\ud83e\ude78 on melee skills]","category":"Other Faction Specifics"},{"name":"Vuchod Bayonet","desc":"Vuchod only: +10 Melee Dmg. [This unit's melee attacks have a 25% chance to Bleed]","category":"Vuchod Equipment"},{"name":"Vuchod Musket","desc":"Vuchod only: +10 Ranged Dmg -1 Mve. [+1 Ammo]","category":"Vuchod Equipment"},{"name":"Wakou Emblem","desc":"Wakou only: -1 Pri -25 Res. [ZEAL costs reduced by 2 for N\u2019Z, Wakou, and Drenlong Spells/Skills]","category":"N\u2019Z & Wakou Equipment"},{"name":"Wakou Oil","desc":"Wakou only: +1 Pri. [This unit\u2019s first Melee attack against an enemy(s) will burn\ud83d\udd25]","category":"N\u2019Z & Wakou Equipment"},{"name":"Wakou Ornament","desc":"Wakou only: -3 Pri +1 Mve. [+1 Ammo]","category":"N\u2019Z & Wakou Equipment"},{"name":"Westril Ammunition Pouch","desc":"Westril only: -1 Pri [Each time a coin flip happens this unit equips 1 ammo]","category":"Westril & Big Iron Equipment"},{"name":"Westril Bandolier","desc":"Westril only: -1 Pri +1 Ammo. [+5 Dmg to Flow skills]","category":"Westril & Big Iron Equipment"},{"name":"Westril Cartridge Belt","desc":"Westril only: -2 Pri +2 Ammo","category":"Westril & Big Iron Equipment"},{"name":"Westril Scope","desc":"Westril only: -2 Pri -20 Atk [This unit\u2019s crits deal 1.33 damage instead of 1.25]","category":"Westril & Big Iron Equipment"},{"name":"Westril's Compass","desc":"Westril only: -1 Pri. [+1 Mve when an enemy unit is within 3 tiles]","category":"Westril & Big Iron Equipment"},{"name":"Whip of Subjugation","desc":"Slavetrade Only: +10 Atk. [Melee skills have a 25% chance to apply Stun for 1 turn]","category":"Other Faction Specifics"},{"name":"Whirling Chakram","desc":"N\u2019Z Only: -4 Pri +5 Atk. [After attacking, gain +1 Mve the next turn]","category":"N\u2019Z & Wakou Equipment"},{"name":"Wolf Totem","desc":"K\u2019C or Suregi only: -2 Pri. [Allied K'C units within 3 tiles gain +1 Mve and +10 Atk]","category":"Other Faction Specifics"},{"name":"Wuzhou Barbarian Pads","desc":"N\u2019Z only: +15 Def, +10 Res","category":"N\u2019Z & Wakou Equipment"},{"name":"Wuzhou Katana","desc":"N\u2019Z only: +10 Melee Dmg","category":"N\u2019Z & Wakou Equipment"},{"name":"Wuzhou Sash","desc":"N\u2019Z only: +1 Mve -2 Pri","category":"N\u2019Z & Wakou Equipment"}];
 
 // Draft & Preset State
 let draftState = { cap: 100, p1: [], p2: [] };
@@ -1556,6 +1561,9 @@ function addUnitToDraft(idx) {
     idx,
     name: u.name,
     element: u.element,
+    faction: u.faction || '',
+    rank: u.rank || '',
+    named: !!u.named,
     pt: u.pt || 0,
     hp: u.hp,
     atk: u.atk,
@@ -1615,11 +1623,12 @@ function renderDraftTeam(team, listId, ptsId, barId) {
         </div>
         <button onclick="removeDraftUnit(${team},${u.uid})" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-red-600 text-slate-300">✕</button>
       </div>
-      <div class="flex gap-1.5">
-        <select class="input-dark text-[11px] flex-1 min-w-0" onchange="setDraftItem(${team},${u.uid},this.value)">
-          ${itemOptions.replace(`value="${(u.item||'').replace(/"/g,'&quot;')}"`, `value="${(u.item||'').replace(/"/g,'&quot;')}" selected`)}
-        </select>
-        <input type="text" placeholder="Custom item" value="${(u.item||'').replace(/"/g,'&quot;')}" onchange="setDraftItem(${team},${u.uid},this.value)" class="input-dark text-[11px] w-28">
+      <div class="flex items-center gap-1.5">
+        <button onclick="openItemPicker(${team},${u.uid})" class="flex-1 text-left px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] flex items-center justify-between gap-2">
+          <span class="truncate ${u.item ? 'text-amber-300 font-semibold' : 'text-slate-400'}">${u.item ? '🎒 ' + u.item : '+ Equip Item (Smart Filter)'}</span>
+          <span class="text-[10px] text-cyan-400 shrink-0">Browse</span>
+        </button>
+        ${u.item ? `<button onclick="setDraftItem(${team},${u.uid},'')" title="Unequip" class="px-2 py-1.5 text-[10px] rounded bg-slate-800 hover:bg-red-600 text-slate-300">✕</button>` : ''}
       </div>
     </div>`).join('');
 }
@@ -2114,6 +2123,270 @@ switchTab = function(name) {
   if (name === 'calc') { renderCalcPoolSearch(); updateCsBanner(); }
 };
 
+
+// Smart Item Compatibility Checker
+const RANK_ORDER = { iron: 1, bronze: 2, silver: 3, gold: 4, platinum: 5, diamond: 6 };
+function getUnitRankNum(rankStr) {
+  const r = (rankStr || '').toLowerCase();
+  for (const [k, v] of Object.entries(RANK_ORDER)) {
+    if (r.includes(k)) return v;
+  }
+  return 0;
+}
+
+function isItemCompatible(item, unit) {
+  if (!unit) return { ok: true, reason: 'Universal' };
+  const desc = (item.desc || '');
+  const cat = (item.category || '').toLowerCase();
+  const uName = (unit.name || '').toLowerCase();
+  const uFac = (unit.faction || '').toLowerCase();
+  const uElem = (unit.element || '').toLowerCase();
+  const uRank = getUnitRankNum(unit.rank);
+  const isUnique = !!unit.named || (unit.name || '').includes('*');
+
+  // Epic Equipment requires Unique
+  if (cat.includes('epic') && !isUnique) return { ok: false, reason: 'Unique (*) only' };
+
+  // Extract clause before first ':' if it contains 'only' or 'kommanduh'
+  const mOnly = desc.match(/^([^:\[\]]+?)\bonly\b/i);
+  if (!mOnly) {
+    if (/kommanduh ejashaki/i.test(desc)) {
+      return uName.includes('kommanduh ejashaki') ? { ok: true, reason: 'Signature' } : { ok: false, reason: 'Kommanduh Ejashaki only' };
+    }
+    return { ok: true, reason: 'Universal' };
+  }
+
+  let clause = mOnly[1].trim().toLowerCase()
+    .replace(/’/g, "'").replace(/\*/g, '');
+  // Normalize common abbreviations
+  const tokens = clause.split(/\s*(?:,|\/|\bor\b|\band\b|&)\s*/i).map(t => t.trim()).filter(Boolean);
+
+  // Check rank requirement anywhere in clause
+  if (clause.includes('silver+') && uRank < 3) return { ok: false, reason: 'Silver+ required' };
+  if (clause.includes('gold+') && uRank < 4) return { ok: false, reason: 'Gold+ required' };
+  if (clause.includes('platinum+') && uRank < 5) return { ok: false, reason: 'Platinum+ required' };
+
+  // Strip rank words to check faction / element / unit name
+  const cleaned = clause.replace(/\b(iron|bronze|silver|gold|platinum|diamond)\+?\b/g, '').trim();
+  if (!cleaned) return { ok: true, reason: 'Rank match' };
+
+  const aliases = {
+    "n'z": ["n'z", "wuzhou", "nu'wuzhou"],
+    "n’z": ["n'z", "wuzhou", "nu'wuzhou"],
+    "n'c": ["n'c", "n'chiboko", "chiboko"],
+    "hh": ["hh", "high heaven"],
+    "www": ["www", "westwind"],
+    "k'c": ["k'c", "khan"],
+    "pwa": ["pwa"],
+    "ctc": ["ctc", "cutthroat"],
+    "l'c": ["l'c", "lua"]
+  };
+
+  const matchOne = (tok) => {
+    const t = tok.replace(/\b(iron|bronze|silver|gold|platinum|diamond)\+?\b/g, '').trim();
+    if (!t) return true;
+    const cands = aliases[t] || [t];
+    return cands.some(c =>
+      uName.includes(c) || uFac.includes(c) || uElem === c
+    );
+  };
+
+  // If clause has "and" (e.g. "Sortille and Occult"), require all; otherwise any token matches
+  if (/\band\b/i.test(cleaned)) {
+    const parts = cleaned.split(/\band\b/i).map(x => x.trim()).filter(Boolean);
+    const ok = parts.every(matchOne);
+    return ok ? { ok: true, reason: 'F/C + Trait match' } : { ok: false, reason: mOnly[0].trim() };
+  }
+  const ok = tokens.some(matchOne);
+  return ok ? { ok: true, reason: 'Matches unit' } : { ok: false, reason: mOnly[0].trim() };
+}
+
+let activePickerTeam = 1, activePickerUid = null;
+window.openItemPicker = (team, uid) => {
+  activePickerTeam = team;
+  activePickerUid = uid;
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const u = list.find(x => x.uid === uid);
+  if (!u) return;
+  document.getElementById('ipm-title').textContent = `Equip Item — ${u.name}`;
+  document.getElementById('ipm-subtitle').textContent = `${u.faction || 'No F/C'} • ${u.element || 'No E'} • ${u.rank || 'Base'}`;
+  document.getElementById('ipm-search').value = '';
+  document.getElementById('item-picker-modal').classList.remove('hidden');
+  renderItemPickerList();
+};
+window.closeItemPicker = () => document.getElementById('item-picker-modal').classList.add('hidden');
+
+function renderItemPickerList() {
+  const list = activePickerTeam === 1 ? draftState.p1 : draftState.p2;
+  const u = list.find(x => x.uid === activePickerUid);
+  const q = (document.getElementById('ipm-search').value || '').trim().toLowerCase();
+  const compatOnly = document.getElementById('ipm-compat-only').checked;
+
+  const scored = DDA_ITEMS.map(it => {
+    const c = isItemCompatible(it, u);
+    const isSpecific = c.ok && c.reason !== 'Universal';
+    return { it, c, score: c.ok ? (isSpecific ? 2 : 1) : 0 };
+  }).filter(x => {
+    if (compatOnly && !x.c.ok) return false;
+    if (q && !(x.it.name.toLowerCase().includes(q) || x.it.desc.toLowerCase().includes(q) || x.it.category.toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a, b) => b.score - a.score || a.it.name.localeCompare(b.it.name));
+
+  document.getElementById('ipm-list').innerHTML = scored.map(({ it, c, score }) => {
+    const badges = formatModBadges(parseItemMods(it.name));
+    const tag = score === 2 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">Recommended</span>'
+      : c.ok ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px]">Universal</span>'
+      : `<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 text-[9px]">${c.reason}</span>`;
+    return `
+      <div onclick="pickItemFromModal('${it.name.replace(/'/g,"\\'")}')" class="panel-inner p-2.5 text-xs hover:border-cyan-400/60 cursor-pointer ${!c.ok ? 'opacity-60' : ''}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-white">${it.name}</span>
+          ${tag}
+        </div>
+        ${badges ? `<div class="flex flex-wrap gap-1 mt-1">${badges}</div>` : ''}
+        <div class="text-[10px] text-slate-400 mt-1 leading-snug">${it.desc}</div>
+      </div>`;
+  }).join('') || '<div class="text-xs text-slate-500 text-center py-6">No matching items. Try unchecking "Compatible Only".</div>';
+}
+window.pickItemFromModal = name => {
+  setDraftItem(activePickerTeam, activePickerUid, name);
+  closeItemPicker();
+};
+
+// <E> Element Resolution, Stat-Scaled Dmg & Multi-Hit (-5 ARM/RES per hit)
+let activeSkillFormula = '';
+
+function evaluateScaledBaseDmg(fx, atkUnit, defUnit) {
+  const s = (fx || '').toLowerCase();
+  const arm = parseFloat(document.getElementById('e_arm').value) || 0;
+  const res = parseFloat(document.getElementById('e_res').value) || 0;
+  const maxHp = parseFloat(document.getElementById('e_hp').value) || 100;
+  const curHp = defUnit ? (defUnit.hp ?? maxHp) : maxHp;
+  const atkArm = atkUnit ? (atkUnit.arm ?? 0) : 0;
+  const atkRes = atkUnit ? (atkUnit.res ?? 0) : 0;
+
+  if (s.includes('missing hp')) return Math.max(0, maxHp - curHp);
+  if (s.includes('target’s arm') || s.includes("target's arm") || s.includes('target’s total arm') || s.includes("target's total arm")) return arm;
+  if (s.includes('target’s res') || s.includes("target's res")) return res;
+  if (s.includes('current hp') && s.includes('½')) return Math.round(curHp / 2);
+  if (s.includes('¾ x arm') && s.includes('+ res')) return Math.round(0.75 * atkArm + atkRes);
+  if (s.includes('5 + ½ def')) return Math.round(5 + arm / 2);
+  return null;
+}
+
+const _v7ApplySkill = applySkillToCalc;
+applySkillToCalc = function(sk) {
+  // Resolve <E> to attacking unit's element
+  const resolved = { ...sk };
+  if (resolved.e && resolved.e.trim().toUpperCase() === 'E') {
+    resolved.e = (selectedCalcAtkUnit && selectedCalcAtkUnit.element) ? selectedCalcAtkUnit.element : 'Unit Element';
+  }
+  if (resolved.dis && /\bG\b/.test(resolved.dis)) {
+    resolved.dis = resolved.dis.replace(/\bG\b/, 'Global');
+  }
+  // Detect [Hits X times]
+  const mHits = (resolved.fx || '').match(/hits?\s*(\d+)\s*times?/i);
+  document.getElementById('calc-hits').value = mHits ? parseInt(mHits[1], 10) : 1;
+
+  // Detect stat-scaled Dmg formulas
+  activeSkillFormula = '';
+  if (resolved.d == null && (resolved.fx || '').toLowerCase().includes('dmg:')) {
+    const val = evaluateScaledBaseDmg(resolved.fx, selectedCalcAtkUnit, selectedCalcDefUnit);
+    if (val != null) {
+      resolved.d = val;
+      activeSkillFormula = resolved.fx;
+    }
+  }
+  _v7ApplySkill(resolved);
+};
+
+// Multi-hit calculation with -5 ARM/RES shred per hit
+calculate = function() {
+  if (activeSkillFormula) {
+    const dyn = evaluateScaledBaseDmg(activeSkillFormula, selectedCalcAtkUnit, selectedCalcDefUnit);
+    if (dyn != null) document.getElementById('atk_pow').value = dyn;
+  }
+
+  const pow = parseFloat(document.getElementById('atk_pow').value) || 0;
+  let atk = parseFloat(document.getElementById('c_atk').value) || 0;
+  let arm = parseFloat(document.getElementById('e_arm').value) || 0;
+  let res = parseFloat(document.getElementById('e_res').value) || 0;
+  const maxHp = parseFloat(document.getElementById('e_hp').value) || 100;
+  const type = document.getElementById('damage-type').value;
+
+  if (document.getElementById('apply-cs-atk').checked && selectedCalcAtkUnit?.element === 'Passion') atk += 20;
+  if (document.getElementById('apply-cs-def').checked && selectedCalcDefUnit?.element === 'Order') arm += 20;
+  if (document.getElementById('apply-cs-def').checked && selectedCalcDefUnit?.element === 'Logic') res += 20;
+
+  const isCrit = document.getElementById('is-crit').checked;
+  const critMod = isCrit ? (parseFloat(document.getElementById('crit_mod').value) || 1.25) : 1;
+  const elevMod = parseFloat(document.getElementById('elev-mod').value) || 1;
+  const stealthMod = document.getElementById('is-stealth').checked ? 1.1 : 1;
+  const bonusMods = parseInt(document.getElementById('bonus_mods').value, 10) || 0;
+  const hits = Math.max(1, Math.min(10, parseInt(document.getElementById('calc-hits').value, 10) || 1));
+
+  let curDef = type === 'tech' ? 5 : type === 'magic' ? res : arm;
+  const perHit = [];
+  let totalDmg = 0;
+  for (let h = 0; h < hits; h++) {
+    let raw = pow * ((100 + atk) / (100 + curDef));
+    raw *= critMod * elevMod * stealthMod * (1 + bonusMods * 0.05);
+    const dmg = Math.round(raw / 5) * 5;
+    perHit.push(dmg);
+    totalDmg += dmg;
+    if (type === 'physical' || type === 'magic') curDef = Math.max(0, curDef - 5);
+  }
+
+  document.getElementById('calc-final-dmg').textContent = totalDmg;
+  const bd = document.getElementById('calc-hits-breakdown');
+  if (hits > 1) {
+    bd.classList.remove('hidden');
+    bd.textContent = `${hits} hits: ${perHit.join(' + ')} = ${totalDmg}`;
+  } else {
+    bd.classList.add('hidden');
+  }
+
+  const hpAfter = Math.max(0, maxHp - totalDmg);
+  let status = hpAfter === 0 ? ' • KO!' : (hpAfter <= maxHp * 0.25 ? ' • Critical State (CS❣)' : '');
+  document.getElementById('calc-hp-after').innerHTML = `Target HP: <span class="mono font-bold text-white">${maxHp} → ${hpAfter}</span><span class="text-red-400 font-semibold">${status}</span>`;
+
+  const shredTotal = (type === 'physical' || type === 'magic') ? 5 * hits : 0;
+  const shredNote = document.getElementById('calc-shred-note');
+  if (type === 'physical') shredNote.textContent = `Shred: Defender loses −${shredTotal} ARM (${hits} hit${hits>1?'s':''} × −5)`;
+  else if (type === 'magic') shredNote.textContent = `Shred: Defender loses −${shredTotal} RES (${hits} hit${hits>1?'s':''} × −5)`;
+  else shredNote.textContent = 'Tech damage: no ARM/RES shred';
+
+  const startDef = type === 'tech' ? 5 : type === 'magic' ? res : arm;
+  document.getElementById('calc-formula').textContent = `def ${startDef} (${type}) • ${hits} hit${hits>1?'s':''} • crit ${critMod}x • elev ${elevMod}x`;
+
+  const applyBtn = document.getElementById('apply-hit-btn');
+  const defUnit = state.units.find(u => u.id === calcDefBoardId);
+  if (defUnit) {
+    applyBtn.classList.remove('hidden');
+    applyBtn.textContent = `Apply ${hits>1?hits+' Hits':'Hit'} to ${defUnit.name} (−${totalDmg} HP${shredTotal ? ', −'+shredTotal+' '+(type==='physical'?'ARM':'RES') : ''})`;
+  } else {
+    applyBtn.classList.add('hidden');
+  }
+};
+
+document.getElementById('calc-hits').addEventListener('input', calculate);
+
+window.applyHitToBoard = () => {
+  const u = state.units.find(x => x.id === calcDefBoardId);
+  if (!u) return;
+  const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+  const hits = Math.max(1, Math.min(10, parseInt(document.getElementById('calc-hits').value, 10) || 1));
+  const type = document.getElementById('damage-type').value;
+  u.hp = Math.max(0, u.hp - dmg);
+  if (type === 'physical') u.arm = Math.max(0, u.arm - 5 * hits);
+  else if (type === 'magic') u.res = Math.max(0, u.res - 5 * hits);
+  renderBoardUnits();
+  renderTurnOrder();
+  drawBoard();
+  setCalcUnit(u, 'def');
+  renderCalcBoardPickers();
+};
+
 // Init
 loadPresets();
 renderCalcPoolSearch();
@@ -2204,5 +2477,26 @@ if ('serviceWorker' in navigator) {
 }
 
 </script>
+
+<!-- Smart Unit-Aware Item Picker Modal -->
+<div id="item-picker-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+  <div class="panel w-full max-w-xl max-h-[85vh] flex flex-col p-4 shadow-2xl">
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+      <div>
+        <h3 id="ipm-title" class="text-sm font-bold text-white">Equip Item</h3>
+        <p id="ipm-subtitle" class="text-[11px] text-slate-400"></p>
+      </div>
+      <button onclick="closeItemPicker()" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 my-3">
+      <input id="ipm-search" type="text" placeholder="Search 191 items by name, stat, or effect..." class="input-dark flex-1 min-w-[180px]" oninput="renderItemPickerList()">
+      <label class="flex items-center gap-1.5 text-xs text-cyan-300 cursor-pointer px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700">
+        <input type="checkbox" id="ipm-compat-only" checked class="accent-cyan-400" onchange="renderItemPickerList()"> Compatible Only
+      </label>
+    </div>
+    <div id="ipm-list" class="space-y-1.5 overflow-y-auto scrollbar-thin flex-1 pr-1"></div>
+  </div>
+</div>
+
 </body>
 </html>
