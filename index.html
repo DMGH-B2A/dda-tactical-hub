@@ -145,6 +145,7 @@
     background: rgba(56, 189, 248, 0.12);
   }
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body class="antialiased">
 
@@ -165,7 +166,15 @@
       <button data-tab="rules" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">Rules</button>
       <button data-tab="rng" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800">RNG</button>
     </nav>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div id="sync-bar" class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs">
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span id="sync-status" class="text-[11px] text-slate-300 font-medium">Solo</span>
+        <button id="host-room-btn" onclick="hostRoom()" class="px-2 py-0.5 text-[11px] rounded bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold">Host</button>
+        <input id="join-code-input" type="text" maxlength="4" placeholder="Code" class="input-dark w-14 mono text-[11px] text-center py-0.5 px-1">
+        <button id="join-room-btn" onclick="joinRoom()" class="px-2 py-0.5 text-[11px] rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Join</button>
+        <button id="leave-room-btn" onclick="leaveRoom()" class="hidden px-2 py-0.5 text-[11px] rounded bg-red-600/80 hover:bg-red-500 text-white">Leave</button>
+      </div>
       <button id="export-state-btn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">Export JSON</button>
       <label class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer">
         Import JSON
@@ -199,6 +208,20 @@
             </div>
           </div>
 
+          <div class="panel-inner p-2.5 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1.5 cursor-pointer text-amber-300 font-medium">
+                <input type="checkbox" id="draft-bypass-rules" class="accent-amber-500" onchange="renderDraft();renderDraftSearch();"> Bypass Rules (Testing)
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer text-cyan-300 font-medium">
+                <input type="checkbox" id="draft-legal-only" checked class="accent-cyan-400" onchange="renderDraftSearch()"> Legal Links Only
+              </label>
+            </div>
+            <div id="draft-link-pool-chips" class="flex flex-wrap items-center gap-1 text-[10px]">
+              <span class="text-slate-500">Pick a unit to start your Link Pool</span>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <!-- P1 Draft -->
             <div class="panel-inner p-3 border-t-2 border-t-blue-500">
@@ -206,7 +229,7 @@
                 <span class="text-xs font-bold text-blue-400 uppercase">Player 1 Roster</span>
                 <span id="draft-p1-pts" class="mono text-xs text-slate-300">0 / 100 pt</span>
               </div>
-              <div class="hp-bar-container mb-3"><div id="draft-p1-bar" class="h-full bg-blue-500 transition-all" style="width:0%"></div></div>
+              <div class="hp-bar-container mb-3"><div id="draft-p1-bar" class="h-full bg-blue-500 transition-all" style="width:0%"></div></div><div id="draft-p1-meta" class="flex flex-wrap items-center justify-between gap-1 text-[10px] mb-2"></div>
               <div id="draft-p1-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin">
                 <div class="text-xs text-slate-500 text-center py-4">Add units from the Draft Picker →</div>
               </div>
@@ -217,7 +240,7 @@
                 <span class="text-xs font-bold text-red-400 uppercase">Player 2 Roster</span>
                 <span id="draft-p2-pts" class="mono text-xs text-slate-300">0 / 100 pt</span>
               </div>
-              <div class="hp-bar-container mb-3"><div id="draft-p2-bar" class="h-full bg-red-500 transition-all" style="width:0%"></div></div>
+              <div class="hp-bar-container mb-3"><div id="draft-p2-bar" class="h-full bg-red-500 transition-all" style="width:0%"></div></div><div id="draft-p2-meta" class="flex flex-wrap items-center justify-between gap-1 text-[10px] mb-2"></div>
               <div id="draft-p2-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin">
                 <div class="text-xs text-slate-500 text-center py-4">Add units from the Draft Picker →</div>
               </div>
@@ -229,6 +252,7 @@
             <input id="preset-name-input" type="text" placeholder="Preset name (e.g. Aggro vs Tank)" class="input-dark flex-1 min-w-[180px]">
             <button onclick="saveDraftPreset()" class="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-500 text-white">Save Preset</button>
             <button onclick="deployDraftToBoard()" class="px-3 py-1.5 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-500 text-white">Deploy to Board →</button>
+            <button id="sync-my-roster-btn" onclick="syncMyDraftRoster()" class="hidden px-3 py-1.5 text-xs font-semibold rounded bg-cyan-600 hover:bg-cyan-500 text-slate-950">Ready / Sync My Roster</button>
             <button onclick="clearDraft()" class="px-2.5 py-1.5 text-xs rounded bg-slate-800 hover:bg-red-900/60 text-red-300 border border-slate-700">Clear</button>
           </div>
         </div>
@@ -1079,6 +1103,7 @@ function renderBoardUnits() {
             </div>
           </div>
           <div class="flex items-center gap-1">
+            <button onclick="event.stopPropagation();toggleUnitStealth(${u.id})" title="Toggle Stealth 👤" class="px-1.5 py-0.5 text-[10px] rounded ${u.stealthed ? 'bg-violet-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">👤</button>
             <button onclick="event.stopPropagation();loadUnitToCalc(${u.id},'atk')" title="Set as Attacker" class="px-1.5 py-0.5 text-[10px] rounded bg-blue-600/30 hover:bg-blue-600/50 text-blue-300">ATK</button>
             <button onclick="event.stopPropagation();loadUnitToCalc(${u.id},'def')" title="Set as Defender" class="px-1.5 py-0.5 text-[10px] rounded bg-red-600/30 hover:bg-red-600/50 text-red-300">DEF</button>
             <button onclick="event.stopPropagation();removeUnit(${u.id})" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-700 hover:bg-red-600 text-slate-300">✕</button>
@@ -2387,8 +2412,379 @@ window.applyHitToBoard = () => {
   renderCalcBoardPickers();
 };
 
+
+// ===== DDA DECKBUILDING RULES & LINK POOL =====
+function splitFactions(fc) {
+  return (fc || '').split(/[\/,]/).map(s => s.trim()).filter(Boolean);
+}
+
+function getTeamLinkInfo(list) {
+  if (!list.length) return { fcs: new Set(), elems: new Set(), singleElem: false, singleFc: false, linked: true };
+  const elems = new Set(list.map(u => u.element).filter(Boolean));
+  const singleElem = elems.size === 1;
+
+  // Check if there's a single shared F/C across all units
+  let commonFcs = new Set(splitFactions(list[0].faction));
+  for (let i = 1; i < list.length; i++) {
+    const fcs = new Set(splitFactions(list[i].faction));
+    commonFcs = new Set([...commonFcs].filter(x => fcs.has(x)));
+  }
+  const singleFc = commonFcs.size > 0;
+
+  // F/C Link Pool (branching from unit 1)
+  const poolFcs = new Set(splitFactions(list[0].faction));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const u of list) {
+      const ufcs = splitFactions(u.faction);
+      if (ufcs.some(f => poolFcs.has(f))) {
+        ufcs.forEach(f => { if (!poolFcs.has(f)) { poolFcs.add(f); changed = true; } });
+      }
+    }
+  }
+  const allLinked = list.every(u => {
+    const ufcs = splitFactions(u.faction);
+    return singleElem || ufcs.some(f => poolFcs.has(f));
+  });
+
+  return { fcs: poolFcs, elems, singleElem, singleFc, linked: allLinked };
+}
+
+function computeStartingZeal(cap, list) {
+  const base = cap <= 50 ? 1 : cap < 150 ? 2 : 3;
+  if (!list.length) return { total: base, base, themeBonus: 0, unusedBonus: 0 };
+  const used = list.reduce((s, u) => s + (u.pt || 0), 0);
+  const info = getTeamLinkInfo(list);
+  const themeBonus = (info.singleElem || info.singleFc) ? 1 : 0;
+  const unusedBonus = Math.max(0, Math.floor((cap - used) / 15));
+  return { total: base + themeBonus + unusedBonus, base, themeBonus, unusedBonus };
+}
+
+function validateDraftTeam(list) {
+  const warnings = [];
+  const info = getTeamLinkInfo(list);
+  if (!info.linked) warnings.push('Unlinked F/C or Element');
+
+  // Unique (*) unit check
+  const seenUnits = new Set();
+  const itemCounts = {};
+  for (const u of list) {
+    const isUnq = !!u.named || (u.name || '').includes('*');
+    if (isUnq) {
+      if (seenUnits.has(u.name)) warnings.push(`Duplicate Unique: ${u.name}`);
+      seenUnits.add(u.name);
+    }
+    if (u.item) {
+      itemCounts[u.item] = (itemCounts[u.item] || 0) + 1;
+      const isUnqItem = u.item.includes('*');
+      if (isUnqItem && itemCounts[u.item] > 1) warnings.push(`Duplicate Unique Item: ${u.item}`);
+      else if (!isUnqItem && itemCounts[u.item] > 3) warnings.push(`>3 copies of ${u.item}`);
+    }
+  }
+  return warnings;
+}
+
+function isUnitLegalForActiveDraft(u) {
+  const team = parseInt(document.querySelector('input[name="draft-team"]:checked').value, 10);
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  if (!list.length) return true;
+  const info = getTeamLinkInfo(list);
+  const ufcs = splitFactions(u.faction);
+  const linksFc = ufcs.some(f => info.fcs.has(f));
+  const linksElem = info.elems.size === 1 && info.elems.has(u.element);
+  if (!linksFc && !linksElem) return false;
+  const isUnq = !!u.named || (u.name || '').includes('*');
+  if (isUnq && list.some(x => x.name === u.name)) return false;
+  return true;
+}
+
+const _v8RenderDraftSearch = renderDraftSearch;
+renderDraftSearch = function() {
+  const bypass = document.getElementById('draft-bypass-rules')?.checked;
+  const legalOnly = document.getElementById('draft-legal-only')?.checked;
+  const team = parseInt(document.querySelector('input[name="draft-team"]:checked').value, 10);
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const info = getTeamLinkInfo(list);
+
+  // Render Link Pool chips
+  const chipsEl = document.getElementById('draft-link-pool-chips');
+  if (chipsEl) {
+    if (!list.length) {
+      chipsEl.innerHTML = `<span class="text-slate-500">P${team}: Pick a unit to start your Link Pool</span>`;
+    } else {
+      const fcChips = [...info.fcs].map(f => `<span class="px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/40 text-blue-200">${f}</span>`).join('');
+      const elChips = info.singleElem ? [...info.elems].map(e => `<span class="elem-badge elem-${e}">${e} Theme</span>`).join('') : '';
+      chipsEl.innerHTML = `<span class="text-slate-400">P${team} Pool:</span> ${fcChips} ${elChips}`;
+    }
+  }
+
+  const q = document.getElementById('draft-unit-search').value;
+  let res = searchUnits(q, 80);
+  if (!bypass && legalOnly && list.length) {
+    res = res.filter(isUnitLegalForActiveDraft);
+  }
+  res = res.slice(0, 20);
+  document.getElementById('draft-search-results').innerHTML = res.map(u => {
+    const idx = DDA_UNITS.indexOf(u);
+    const legal = bypass || isUnitLegalForActiveDraft(u);
+    return `
+      <div class="panel-inner px-2.5 py-2 flex items-center justify-between gap-2 text-xs hover:border-blue-500/50 cursor-pointer ${!legal ? 'opacity-50' : ''}" onclick="addUnitToDraft(${idx})">
+        <div class="min-w-0">
+          <div class="font-semibold text-white truncate">${u.name}${u.named?'*':''}</div>
+          <div class="text-[10px] text-slate-400 truncate">${u.faction || u.set} • HP ${u.hp} • ATK ${u.atk}</div>
+        </div>
+        <div class="flex flex-col items-end shrink-0 gap-0.5">
+          <span class="mono text-[11px] font-bold text-amber-300">${u.pt} pt</span>
+          <span class="elem-badge elem-${u.element}">${u.element}</span>
+        </div>
+      </div>`;
+  }).join('') || '<div class="text-xs text-slate-500 text-center py-3">No legal linked units match.</div>';
+};
+
+document.querySelectorAll('input[name="draft-team"]').forEach(r => r.addEventListener('change', renderDraftSearch));
+
+const _v8AddUnitToDraft = addUnitToDraft;
+addUnitToDraft = function(idx) {
+  const bypass = document.getElementById('draft-bypass-rules')?.checked;
+  const u = DDA_UNITS[idx];
+  if (!bypass && !isUnitLegalForActiveDraft(u)) {
+    alert(`${u.name} does not share an F/C or Element theme with your current roster (or is a duplicate Unique*). Enable "Bypass Rules" to override.`);
+    return;
+  }
+  _v8AddUnitToDraft(idx);
+  renderDraftSearch();
+};
+
+const _v8RenderDraftTeam = renderDraftTeam;
+renderDraftTeam = function(team, listId, ptsId, barId) {
+  _v8RenderDraftTeam(team, listId, ptsId, barId);
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const z = computeStartingZeal(draftState.cap, list);
+  const warns = validateDraftTeam(list);
+  const metaEl = document.getElementById(`draft-p${team}-meta`);
+  if (metaEl) {
+    metaEl.innerHTML = `
+      <span class="mono text-cyan-300">Start ZEAL: <strong>${z.total}</strong> <span class="text-slate-500">(${z.base}${z.themeBonus?'+1 theme':''}${z.unusedBonus?'+'+z.unusedBonus+' pts':''})</span></span>
+      ${warns.length ? `<span class="text-amber-400 font-semibold">⚠ ${warns[0]}</span>` : '<span class="text-emerald-400">✓ Legal</span>'}
+    `;
+  }
+};
+
+const _v8DeployDraftToBoard = deployDraftToBoard;
+deployDraftToBoard = function() {
+  const z1 = computeStartingZeal(draftState.cap, draftState.p1).total;
+  const z2 = computeStartingZeal(draftState.cap, draftState.p2).total;
+  state.zeal[1] = z1;
+  state.zeal[2] = z2;
+  document.getElementById('player1-zeal-display').textContent = z1;
+  document.getElementById('player2-zeal-display').textContent = z2;
+  _v8DeployDraftToBoard();
+  renderBoardSpellbook();
+  broadcastState();
+};
+
+// ===== STEALTH 👤 & TRAP OWNERSHIP 🕸 + PEERJS 2-TABLET SYNC =====
+const net = { peer: null, conn: null, role: 'solo', code: '' }; // role: 'solo' | 'host' | 'guest'
+
+function myViewerTeam() {
+  if (net.role === 'host') return 1;
+  if (net.role === 'guest') return 2;
+  return 0; // solo sees everything
+}
+
+window.toggleUnitStealth = id => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  u.stealthed = !u.stealthed;
+  renderBoardUnits();
+  drawBoard();
+  saveState();
+  broadcastState();
+};
+
+// Auto-break stealth if a stealthed unit moves onto a revealed tile
+const _v8ApplyEditorTool = applyEditorTool;
+applyEditorTool = function(pos) {
+  _v8ApplyEditorTool(pos);
+  if (!pos) return;
+  const t = state.grid[pos.r][pos.c];
+  if (state.tool === 'brush' && t.trap) {
+    t.trapOwner = myViewerTeam() || 1;
+  } else if (state.tool === 'eraser') {
+    delete t.trapOwner;
+  }
+  if (t.revealed) {
+    state.units.forEach(u => { if (u.r === pos.r && u.c === pos.c && u.stealthed) u.stealthed = false; });
+  }
+  broadcastState();
+};
+
+// Mask opponent's unrevealed traps & stealthed units on canvas & unit list
+const _v8DrawBoardForViewer = drawBoard;
+drawBoard = function() {
+  const viewer = myViewerTeam();
+  // Temporarily hide opponent stealthed units and unrevealed traps while drawing
+  const hiddenUnits = [];
+  const hiddenTraps = [];
+  if (viewer !== 0) {
+    state.units.forEach(u => {
+      if (u.stealthed && u.team !== viewer && u.r != null) {
+        hiddenUnits.push({ u, r: u.r, c: u.c });
+        u.r = null; u.c = null;
+      }
+    });
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const t = state.grid[r][c];
+        if (t.trap && !t.revealed && t.trapOwner && t.trapOwner !== viewer) {
+          hiddenTraps.push(t);
+          t.trap = false;
+        }
+      }
+    }
+  }
+  _v8DrawBoardForViewer();
+  hiddenUnits.forEach(x => { x.u.r = x.r; x.u.c = x.c; });
+  hiddenTraps.forEach(t => { t.trap = true; });
+};
+
+const _v8RenderBoardUnitsViewer = renderBoardUnits;
+renderBoardUnits = function() {
+  const viewer = myViewerTeam();
+  if (viewer === 0) { _v8RenderBoardUnitsViewer(); return; }
+  const all = state.units;
+  state.units = all.filter(u => !(u.stealthed && u.team !== viewer));
+  _v8RenderBoardUnitsViewer();
+  state.units = all;
+};
+
+// PeerJS Room Sync
+function setSyncUi(status, dotCls, inRoom) {
+  document.getElementById('sync-status').textContent = status;
+  document.getElementById('sync-dot').className = `w-2 h-2 rounded-full ${dotCls}`;
+  document.getElementById('host-room-btn').classList.toggle('hidden', inRoom);
+  document.getElementById('join-code-input').classList.toggle('hidden', inRoom);
+  document.getElementById('join-room-btn').classList.toggle('hidden', inRoom);
+  document.getElementById('leave-room-btn').classList.toggle('hidden', !inRoom);
+  document.getElementById('sync-my-roster-btn').classList.toggle('hidden', !inRoom);
+}
+
+let suppressBroadcast = false;
+function broadcastState() {
+  if (suppressBroadcast || !net.conn || !net.conn.open) return;
+  net.conn.send({
+    type: 'STATE_SYNC',
+    rows: state.rows, cols: state.cols, grid: state.grid,
+    units: state.units, zeal: state.zeal, round: state.round, turnIndex: state.turnIndex
+  });
+}
+
+function handlePeerMessage(msg) {
+  if (!msg || !msg.type) return;
+  suppressBroadcast = true;
+  try {
+    if (msg.type === 'STATE_SYNC') {
+      if (msg.grid) { state.rows = msg.rows; state.cols = msg.cols; state.grid = msg.grid; }
+      if (msg.units) state.units = msg.units;
+      if (msg.zeal) {
+        state.zeal = msg.zeal;
+        document.getElementById('player1-zeal-display').textContent = state.zeal[1] ?? 0;
+        document.getElementById('player2-zeal-display').textContent = state.zeal[2] ?? 0;
+      }
+      if (msg.round) { state.round = msg.round; document.getElementById('round-counter').textContent = state.round; }
+      if (typeof msg.turnIndex === 'number') state.turnIndex = msg.turnIndex;
+      drawBoard(); renderBoardUnits(); renderTurnOrder(); renderBoardSpellbook(); renderCalcBoardPickers();
+    } else if (msg.type === 'ROSTER_DEPLOY') {
+      const team = msg.team;
+      state.units = state.units.filter(u => u.team !== team);
+      (msg.units || []).forEach(u => {
+        const eff = getEffectiveStats(u);
+        addUnitToGame({ ...u, hp: eff.hp, atk: eff.atk, arm: eff.arm, res: eff.res, pri: eff.pri, mve: eff.mve, stam: eff.stam }, team);
+        state.units[state.units.length - 1].item = u.item || '';
+      });
+      if (team === 1) { draftState.p1Spells = msg.spells || []; state.zeal[1] = msg.startZeal ?? state.zeal[1]; document.getElementById('player1-zeal-display').textContent = state.zeal[1]; }
+      if (team === 2) { draftState.p2Spells = msg.spells || []; state.zeal[2] = msg.startZeal ?? state.zeal[2]; document.getElementById('player2-zeal-display').textContent = state.zeal[2]; }
+      renderBoardUnits(); renderTurnOrder(); drawBoard(); renderBoardSpellbook();
+    }
+  } finally {
+    suppressBroadcast = false;
+  }
+}
+
+function wireConnection(conn) {
+  net.conn = conn;
+  conn.on('open', () => {
+    setSyncUi(`${net.role === 'host' ? 'P1' : 'P2'} • ${net.code}`, 'bg-emerald-400', true);
+    if (net.role === 'host') broadcastState();
+  });
+  conn.on('data', handlePeerMessage);
+  conn.on('close', () => leaveRoom());
+}
+
+window.hostRoom = () => {
+  if (typeof Peer === 'undefined') { alert('PeerJS still loading or offline.'); return; }
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  net.role = 'host'; net.code = code;
+  setSyncUi(`Hosting ${code}...`, 'bg-amber-400 animate-pulse', true);
+  net.peer = new Peer('dda-hub-' + code);
+  net.peer.on('open', () => setSyncUi(`Code: ${code} (Wait)`, 'bg-amber-400 animate-pulse', true));
+  net.peer.on('connection', conn => wireConnection(conn));
+  net.peer.on('error', err => { alert('Room error: ' + err.type); leaveRoom(); });
+};
+
+window.joinRoom = () => {
+  if (typeof Peer === 'undefined') { alert('PeerJS still loading or offline.'); return; }
+  const code = (document.getElementById('join-code-input').value || '').trim();
+  if (!/^\d{4}$/.test(code)) { alert('Enter the 4-digit room code.'); return; }
+  net.role = 'guest'; net.code = code;
+  setSyncUi(`Joining ${code}...`, 'bg-amber-400 animate-pulse', true);
+  net.peer = new Peer();
+  net.peer.on('open', () => wireConnection(net.peer.connect('dda-hub-' + code)));
+  net.peer.on('error', err => { alert('Could not join room ' + code + ': ' + err.type); leaveRoom(); });
+};
+
+window.leaveRoom = () => {
+  if (net.conn) { try { net.conn.close(); } catch {} }
+  if (net.peer) { try { net.peer.destroy(); } catch {} }
+  net.peer = null; net.conn = null; net.role = 'solo'; net.code = '';
+  setSyncUi('Solo', 'bg-slate-500', false);
+  drawBoard(); renderBoardUnits();
+};
+
+window.syncMyDraftRoster = () => {
+  if (!net.conn || !net.conn.open) { alert('Not connected to a partner tablet yet.'); return; }
+  const team = net.role === 'guest' ? 2 : 1;
+  const list = team === 1 ? draftState.p1 : draftState.p2;
+  const spells = team === 1 ? (draftState.p1Spells || []) : (draftState.p2Spells || []);
+  const startZeal = computeStartingZeal(draftState.cap, list).total;
+  const msg = { type: 'ROSTER_DEPLOY', team, units: list, spells, startZeal };
+  handlePeerMessage(msg);
+  net.conn.send(msg);
+  switchTab('board');
+};
+
+// Broadcast state on key board mutations when in a room
+['next-turn-btn','sort-turn-order-btn','add-round-btn','reset-round-btn','editor-clear-board-btn','editor-preset-btn','resize-board-btn'].forEach(id => {
+  document.getElementById(id)?.addEventListener('click', () => setTimeout(broadcastState, 30));
+});
+document.querySelectorAll('.zeal-btn').forEach(b => b.addEventListener('click', () => setTimeout(broadcastState, 30)));
+const _v8AdjustHp = window.adjustHp;
+window.adjustHp = (id, d) => { _v8AdjustHp(id, d); broadcastState(); };
+const _v8AdjustStam = window.adjustStam;
+window.adjustStam = (id, d) => { _v8AdjustStam(id, d); broadcastState(); };
+const _v8SurgeUnit = window.surgeUnit;
+window.surgeUnit = (id, l) => { _v8SurgeUnit(id, l); broadcastState(); };
+const _v8CastSpell = window.castSpell;
+window.castSpell = (t, i) => { _v8CastSpell(t, i); broadcastState(); };
+const _v8ApplyHit = window.applyHitToBoard;
+window.applyHitToBoard = () => { _v8ApplyHit(); broadcastState(); };
+canvas.addEventListener('mouseup', () => { if (net.conn?.open) broadcastState(); });
+canvas.addEventListener('touchend', () => { if (net.conn?.open) broadcastState(); });
+
 // Init
 loadPresets();
+renderDraftSearch();
 renderCalcPoolSearch();
 renderBoardSpellbook();
 renderSpellSearch();
