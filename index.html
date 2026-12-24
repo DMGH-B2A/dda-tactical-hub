@@ -346,6 +346,16 @@
 
   <!-- BOARD & MAP SECTION -->
   <section id="tab-board" class="tab-section">
+    <div id="victory-banner" class="hidden mb-4 panel p-4 border-2 border-amber-400 bg-gradient-to-r from-amber-950/60 via-stone-950 to-amber-950/60 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div id="victory-title" class="divine-title text-lg font-extrabold text-amber-300">Victory!</div>
+        <div id="victory-reason" class="text-xs text-slate-300"></div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="resetForNextSet()" class="px-3.5 py-2 text-xs font-bold rounded-lg bg-gradient-to-r from-amber-400 to-yellow-600 text-stone-950 hover:brightness-110 shadow">Reset for Next Set (+1 ZEAL to Loser)</button>
+        <button onclick="document.getElementById('victory-banner').classList.add('hidden')" class="px-2.5 py-2 text-xs rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">Dismiss</button>
+      </div>
+    </div>
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
       <!-- Left: Canvas + Editor + ZEAL + Turn Order -->
       <div class="xl:col-span-8 flex flex-col gap-4">
@@ -404,6 +414,9 @@
                 <div class="flex gap-4 mt-2.5 text-xs">
                   <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="editor-trap" class="accent-red-500"> Trap</label>
                   <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="editor-revealed" class="accent-cyan-500"> Revealed</label>
+                  <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="editor-structure" class="accent-amber-500"> Structure</label>
+                  <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="editor-hazard" class="accent-orange-500"> Hazard</label>
+                  <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="editor-ambush" class="accent-emerald-500"> Ambush</label>
                 </div>
               </div>
               <div class="panel-inner p-3">
@@ -426,7 +439,13 @@
         <!-- ZEAL & Turn Order -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="panel p-4">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">ZEAL Tracker</h3>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">ZEAL Tracker</h3>
+              <div class="flex items-center gap-1.5 text-[11px] mono">
+                <span class="text-slate-400">Sets:</span>
+                <span id="set-score-display" class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 font-bold">P1 0 — 0 P2</span>
+              </div>
+            </div>
             <div class="grid grid-cols-2 gap-3">
               <div class="panel-inner p-3">
                 <input id="player1-name-input" value="Player 1" class="input-dark w-full text-xs font-semibold text-blue-300 mb-2">
@@ -482,6 +501,19 @@
               <div class="flex justify-between text-[11px] font-bold text-red-300 mb-1.5"><span>P2 Spells</span><span id="sb-p2-zeal" class="mono">ZEAL: 0</span></div>
               <div id="sb-p2-list" class="space-y-1.5 text-[11px]"><div class="text-slate-500 text-center py-2">Pick spells in the Draft tab.</div></div>
             </div>
+          </div>
+        </div>
+<!-- Combat Log & Undo -->
+        <div class="panel p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Combat Log</h3>
+            <div class="flex items-center gap-1.5">
+              <button id="undo-action-btn" onclick="undoLastAction()" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200">↶ Undo</button>
+              <button onclick="clearCombatLog()" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-400">Clear</button>
+            </div>
+          </div>
+          <div id="combat-log-list" class="space-y-1 max-h-36 overflow-y-auto scrollbar-thin text-[11px] mono text-slate-300">
+            <div class="text-slate-500 text-center py-2">No actions logged yet.</div>
           </div>
         </div>
       </div>
@@ -579,6 +611,10 @@
               <input type="number" id="calc-hits" value="1" min="1" max="10" class="input-dark w-20 mono text-right">
             </div>
             <div class="flex items-center justify-between">
+              <span class="text-slate-400">Recoil (%)</span>
+              <input type="number" id="calc-recoil-pct" value="0" min="0" max="200" step="5" class="input-dark w-20 mono text-right">
+            </div>
+            <div class="flex items-center justify-between">
               <span class="text-slate-400">Elevation Bonus</span>
               <select id="elev-mod" class="input-dark w-32">
                 <option value="1">None (1.0x)</option>
@@ -620,6 +656,7 @@
           <div id="calc-hits-breakdown" class="text-[11px] mono text-amber-300 mb-1 hidden"></div>
           <div id="calc-hp-after" class="text-xs text-slate-300"></div>
           <div id="calc-shred-note" class="text-[11px] text-amber-300 mt-2 font-medium"></div>
+          <div id="calc-recoil-note" class="hidden text-[11px] text-rose-300 mt-1 font-medium"></div>
           <div id="calc-formula" class="mono text-[10px] text-slate-500 mt-2"></div>
           <button id="apply-hit-btn" onclick="applyHitToBoard()" class="hidden mt-3 w-full py-2 text-xs font-bold rounded-lg bg-red-600 hover:bg-red-500 text-white shadow">Apply Hit to Board Defender</button>
         </div>
@@ -3294,8 +3331,281 @@ window.openUnitInspector = id => {
 };
 window.closeUnitInspector = () => document.getElementById('unit-inspector-modal').classList.add('hidden');
 
+
+// ===== WAVE 2 (v15): RECOIL, SPECIAL TILES, WIN DETECTOR, MULTI-SET, COMBAT LOG + UNDO =====
+state.setWins = state.setWins || { 1: 0, 2: 0 };
+state.combatLog = state.combatLog || [];
+const undoStack = [];
+let lastWinnerTeam = 0;
+
+function pushUndoSnapshot() {
+  try {
+    undoStack.push(JSON.stringify({
+      units: state.units,
+      zeal: state.zeal,
+      round: state.round,
+      turnIndex: state.turnIndex
+    }));
+    if (undoStack.length > 25) undoStack.shift();
+  } catch {}
+}
+
+window.undoLastAction = () => {
+  if (!undoStack.length) return;
+  try {
+    const snap = JSON.parse(undoStack.pop());
+    state.units = snap.units;
+    state.zeal = snap.zeal;
+    state.round = snap.round;
+    state.turnIndex = snap.turnIndex;
+    document.getElementById('player1-zeal-display').textContent = state.zeal[1] ?? 0;
+    document.getElementById('player2-zeal-display').textContent = state.zeal[2] ?? 0;
+    document.getElementById('round-counter').textContent = state.round;
+    addLogEntry('↶ Undid last action');
+    drawBoard(); renderBoardUnits(); renderTurnOrder(); renderBoardSpellbook();
+    saveState(); broadcastState();
+  } catch {}
+};
+
+function addLogEntry(text) {
+  const ts = `R${state.round}`;
+  state.combatLog.unshift(`[${ts}] ${text}`);
+  if (state.combatLog.length > 40) state.combatLog.length = 40;
+  renderCombatLog();
+}
+
+function renderCombatLog() {
+  const el = document.getElementById('combat-log-list');
+  if (!el) return;
+  if (!state.combatLog.length) {
+    el.innerHTML = '<div class="text-slate-500 text-center py-2">No actions logged yet.</div>';
+    return;
+  }
+  el.innerHTML = state.combatLog.map(line => `<div class="px-2 py-1 rounded bg-slate-900/70 border border-slate-800/80">${line}</div>`).join('');
+}
+window.clearCombatLog = () => { state.combatLog = []; renderCombatLog(); broadcastState(); };
+
+// Special Map Tiles: Structure, Hazard, Ambush
+const _v14ApplyEditor = applyEditorTool;
+applyEditorTool = function(pos) {
+  _v14ApplyEditor(pos);
+  if (!pos) return;
+  const t = state.grid[pos.r][pos.c];
+  if (state.tool === 'brush') {
+    t.structure = document.getElementById('editor-structure').checked;
+    t.hazard = document.getElementById('editor-hazard').checked;
+    t.ambush = document.getElementById('editor-ambush').checked;
+  } else if (state.tool === 'eraser') {
+    t.structure = false; t.hazard = false; t.ambush = false;
+  }
+  drawBoard();
+};
+
+// Render Structure / Hazard / Ambush overlays on canvas
+const _v14OrigDraw = _origDrawBoard;
+_origDrawBoard = function() {
+  _v14OrigDraw();
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      const t = state.grid[r][c];
+      if (!t.structure && !t.hazard && !t.ambush) continue;
+      let cx, cy;
+      if (state.viewMode === '2d') {
+        const sz = getTileSize();
+        cx = c * sz + sz / 2;
+        cy = r * sz + sz / 2;
+        if (t.hazard) { ctx.fillStyle = 'rgba(234, 88, 12, 0.25)'; ctx.fillRect(c*sz, r*sz, sz, sz); }
+        if (t.ambush) { ctx.fillStyle = 'rgba(16, 185, 129, 0.20)'; ctx.fillRect(c*sz, r*sz, sz, sz); }
+      } else {
+        const { tw, th, eh } = getIsoMetrics();
+        const padX = tw, padY = eh * 5 + th;
+        const originX = state.rows * (tw / 2) + padX / 2;
+        const originY = padY;
+        cx = originX + (c - r) * (tw / 2);
+        cy = originY + (c + r) * (th / 2) - t.elev * eh + th / 2;
+      }
+      ctx.font = `${Math.max(10, Math.round(12 * state.zoom))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const icon = t.structure ? '🏛' : t.hazard ? '🔥' : '🎯';
+      ctx.fillText(icon, cx, cy);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+  checkWinConditions();
+};
+
+// Win-Condition & Spawn Capture Detector + Multi-Set Tracker
+function updateSetScoreUi() {
+  const el = document.getElementById('set-score-display');
+  if (el) el.textContent = `P1 ${state.setWins[1] ?? 0} — ${state.setWins[2] ?? 0} P2`;
+}
+
+function checkWinConditions() {
+  const p1Units = state.units.filter(u => u.team === 1);
+  const p2Units = state.units.filter(u => u.team === 2);
+  if (!p1Units.length || !p2Units.length) return;
+
+  let winner = 0, reason = '';
+  // 1. Elimination
+  if (p2Units.every(u => u.hp <= 0)) { winner = 1; reason = 'All Player 2 units defeated!'; }
+  else if (p1Units.every(u => u.hp <= 0)) { winner = 2; reason = 'All Player 1 units defeated!'; }
+
+  // 2. Spawn Zone Occupation
+  if (!winner) {
+    const p1Spawns = [], p2Spawns = [];
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (state.grid[r][c].spawn === 1) p1Spawns.push([r, c]);
+        if (state.grid[r][c].spawn === 2) p2Spawns.push([r, c]);
+      }
+    }
+    if (p2Spawns.length && p2Spawns.every(([r, c]) => p1Units.some(u => u.hp > 0 && u.r === r && u.c === c))) {
+      winner = 1; reason = 'Player 1 occupied all Player 2 spawn zones!';
+    } else if (p1Spawns.length && p1Spawns.every(([r, c]) => p2Units.some(u => u.hp > 0 && u.r === r && u.c === c))) {
+      winner = 2; reason = 'Player 2 occupied all Player 1 spawn zones!';
+    }
+  }
+
+  const banner = document.getElementById('victory-banner');
+  if (winner) {
+    lastWinnerTeam = winner;
+    document.getElementById('victory-title').textContent = `Player ${winner} Wins the Set!`;
+    document.getElementById('victory-reason').textContent = reason;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+window.resetForNextSet = () => {
+  if (!lastWinnerTeam) return;
+  const loser = lastWinnerTeam === 1 ? 2 : 1;
+  state.setWins[lastWinnerTeam] = (state.setWins[lastWinnerTeam] || 0) + 1;
+  updateSetScoreUi();
+
+  // Reset all units to full HP, full Stamina, 0 shield, cleared statuses
+  state.units.forEach(u => {
+    u.hp = u.maxHp;
+    u.stam = u.maxStam ?? 12;
+    u.shield = 0;
+    u.statuses = {};
+    u.stealthed = false;
+  });
+  state.round = 1;
+  state.turnIndex = 0;
+  document.getElementById('round-counter').textContent = 1;
+
+  // Recalc starting ZEAL + give loser +1 bonus ZEAL
+  const z1 = computeStartingZeal(draftState.cap, draftState.p1).total + (loser === 1 ? 1 : 0);
+  const z2 = computeStartingZeal(draftState.cap, draftState.p2).total + (loser === 2 ? 1 : 0);
+  state.zeal[1] = z1;
+  state.zeal[2] = z2;
+  document.getElementById('player1-zeal-display').textContent = z1;
+  document.getElementById('player2-zeal-display').textContent = z2;
+
+  document.getElementById('victory-banner').classList.add('hidden');
+  addLogEntry(`🏆 Set won by P${lastWinnerTeam}! Next set started (P${loser} gets +1 ZEAL)`);
+  lastWinnerTeam = 0;
+  renderBoardUnits(); renderTurnOrder(); drawBoard(); renderBoardSpellbook();
+  saveState(); broadcastState();
+};
+
+// Recoil in Damage Calc (auto-detect from skill/item + Corrupt 👿 immunity)
+const _v14ApplySkill = applySkillToCalc;
+applySkillToCalc = function(sk) {
+  let recoil = 0;
+  const mRec = (sk.fx || '').match(/(\d+)\s*%\s*(?:of\s+damage\s+dealt\s+as\s+)?recoil/i);
+  if (mRec) recoil = parseInt(mRec[1], 10);
+  else if (selectedCalcAtkUnit && selectedCalcAtkUnit.item && /psionic worm/i.test(selectedCalcAtkUnit.item)) recoil = 20;
+  document.getElementById('calc-recoil-pct').value = recoil;
+  _v14ApplySkill(sk);
+};
+
+const _v14Calc = calculate;
+calculate = function() {
+  _v14Calc();
+  const pct = parseFloat(document.getElementById('calc-recoil-pct').value) || 0;
+  const note = document.getElementById('calc-recoil-note');
+  if (pct > 0) {
+    const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+    const isCorrupt = !!(selectedCalcAtkUnit && selectedCalcAtkUnit.statuses && selectedCalcAtkUnit.statuses['Corrupt 👿']);
+    const recDmg = isCorrupt ? 0 : roundNearest5(dmg * (pct / 100));
+    note.classList.remove('hidden');
+    note.textContent = isCorrupt
+      ? `👿 Corrupted Attacker: Immune to ${pct}% Recoil (0 DMG)`
+      : `Recoil (${pct}%): Attacker takes −${recDmg} HP`;
+  } else {
+    note.classList.add('hidden');
+  }
+};
+document.getElementById('calc-recoil-pct').addEventListener('input', calculate);
+
+// Hook Undo & Combat Log into Apply Hit, Cast Spell, Surge, and HP adjustments
+const _v14ApplyHit = window.applyHitToBoard;
+window.applyHitToBoard = () => {
+  pushUndoSnapshot();
+  const atk = state.units.find(x => x.id === calcAtkBoardId);
+  const def = state.units.find(x => x.id === calcDefBoardId);
+  const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+  const pct = parseFloat(document.getElementById('calc-recoil-pct').value) || 0;
+  const isCorrupt = !!(atk && atk.statuses && atk.statuses['Corrupt 👿']);
+  const recDmg = (pct > 0 && !isCorrupt) ? roundNearest5(dmg * (pct / 100)) : 0;
+
+  _v14ApplyHit();
+
+  if (atk && recDmg > 0) {
+    atk.hp = Math.max(0, atk.hp - recDmg);
+    renderBoardUnits();
+    drawBoard();
+  }
+  const skName = currentSelectedSkill ? currentSelectedSkill.n : 'Attack';
+  addLogEntry(`⚔️ ${atk ? atk.name : 'Attacker'} used ${skName} on ${def ? def.name : 'Target'} for ${dmg} DMG${recDmg ? ` (Recoil −${recDmg} HP)` : ''}`);
+  saveState(); broadcastState();
+};
+
+const _v14CastSpell = window.castSpell;
+window.castSpell = (team, idx) => {
+  pushUndoSnapshot();
+  const key = team === 1 ? 'p1Spells' : 'p2Spells';
+  const sp = (draftState[key] || [])[idx];
+  _v14CastSpell(team, idx);
+  if (sp) addLogEntry(`✨ P${team} cast ${sp.name}`);
+};
+
+const _v14Surge = window.surgeUnit;
+window.surgeUnit = (id, lvl) => {
+  pushUndoSnapshot();
+  const u = state.units.find(x => x.id === id);
+  _v14Surge(id, lvl);
+  if (u) addLogEntry(`💛 ${u.name} used Surge${lvl>=2?' 2':''} (STAM ${u.stam}/${u.maxStam})`);
+};
+
+// Sync combatLog & setWins in PeerJS
+const _v14Broadcast = broadcastState;
+broadcastState = function() {
+  if (suppressBroadcast || !net.conn || !net.conn.open) return;
+  net.conn.send({
+    type: 'STATE_SYNC',
+    rows: state.rows, cols: state.cols, grid: state.grid,
+    units: state.units, zeal: state.zeal, round: state.round, turnIndex: state.turnIndex,
+    setWins: state.setWins, combatLog: state.combatLog
+  });
+};
+const _v14HandlePeer = handlePeerMessage;
+handlePeerMessage = function(msg) {
+  if (msg && msg.type === 'STATE_SYNC') {
+    if (msg.setWins) { state.setWins = msg.setWins; updateSetScoreUi(); }
+    if (Array.isArray(msg.combatLog)) { state.combatLog = msg.combatLog; renderCombatLog(); }
+  }
+  _v14HandlePeer(msg);
+};
+
 // Init
 loadPresets();
+updateSetScoreUi();
+renderCombatLog();
 renderDraftSearch();
 renderCalcPoolSearch();
 renderBoardSpellbook();

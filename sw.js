@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dda-hub-v14';
+const CACHE_NAME = 'dda-hub-v15';
 const ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', event => {
