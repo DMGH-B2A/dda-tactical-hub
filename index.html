@@ -363,6 +363,7 @@
               <button id="zoom-out-btn" class="px-2 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">−</button>
               <span id="zoom-label" class="mono text-xs text-slate-400 w-10 text-center">100%</span>
               <button id="zoom-in-btn" class="px-2 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">+</button>
+              <button id="toggle-mve-btn" class="px-2.5 py-1 text-xs font-semibold rounded bg-amber-500/20 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35">MVE Range: ON</button>
               <button id="toggle-editor-btn" class="px-3 py-1 text-xs font-semibold rounded bg-indigo-600 hover:bg-indigo-500 text-white">Map Editor</button>
             </div>
           </div>
@@ -570,7 +571,7 @@
           <h2 class="text-sm font-bold uppercase tracking-wider text-center text-white mb-4">Combat Simulation</h2>
           <div class="panel-inner p-3 space-y-2.5 text-xs mb-4">
             <div class="flex items-center justify-between">
-              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="is-crit" class="accent-amber-500"> Critical Hit</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="is-crit" class="accent-amber-500"> Critical Hit <span id="backstab-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-semibold">Backstab!</span></label>
               <input type="number" id="crit_mod" value="1.25" step="0.05" class="input-dark w-20 mono text-right">
             </div>
             <div class="flex items-center justify-between">
@@ -1131,6 +1132,7 @@ function renderBoardUnits() {
             </div>
           </div>
           <div class="flex items-center gap-1">
+            <button onclick="event.stopPropagation();openUnitInspector(${u.id})" title="Inspect Unit & Skills" class="px-1.5 py-0.5 text-[10px] rounded bg-amber-500/20 hover:bg-amber-500/40 border border-amber-500/40 text-amber-200">ℹ</button>
             <button onclick="event.stopPropagation();toggleUnitStealth(${u.id})" title="Toggle Stealth 👤" class="px-1.5 py-0.5 text-[10px] rounded ${u.stealthed ? 'bg-violet-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">👤</button>
             <button onclick="event.stopPropagation();loadUnitToCalc(${u.id},'atk')" title="Set as Attacker" class="px-1.5 py-0.5 text-[10px] rounded bg-blue-600/30 hover:bg-blue-600/50 text-blue-300">ATK</button>
             <button onclick="event.stopPropagation();loadUnitToCalc(${u.id},'def')" title="Set as Defender" class="px-1.5 py-0.5 text-[10px] rounded bg-red-600/30 hover:bg-red-600/50 text-red-300">DEF</button>
@@ -1147,6 +1149,18 @@ function renderBoardUnits() {
           <button onclick="event.stopPropagation();adjustHp(${u.id},-5)" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-red-900/60 text-red-300">-5</button>
           <button onclick="event.stopPropagation();adjustHp(${u.id},5)" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-emerald-900/60 text-emerald-300">+5</button>
           <button onclick="event.stopPropagation();adjustHp(${u.id},10)" class="px-1.5 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-emerald-900/60 text-emerald-300">+10</button>
+        </div>
+        <div class="mt-2 pt-1.5 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-1 text-[10px]">
+          <div class="flex items-center gap-1">
+            <span class="text-sky-300 font-semibold">🛡 ${u.shield ?? 0}</span>
+            <button onclick="event.stopPropagation();adjustShield(${u.id},-10)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">−10</button>
+            <button onclick="event.stopPropagation();adjustShield(${u.id},10)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-900/60 text-sky-300">+10</button>
+            ${(u.shield ?? 0) > 0 ? `<button onclick="event.stopPropagation();adjustShield(${u.id},-${u.shield})" class="px-1 py-0.5 rounded bg-slate-800 hover:bg-red-900/60 text-slate-400">0</button>` : ''}
+          </div>
+          <div class="flex items-center gap-0.5">
+            <span class="text-slate-500 mr-0.5">Face:</span>
+            ${['N','E','S','W'].map(d => `<button onclick="event.stopPropagation();setUnitFacing(${u.id},'${d}')" class="px-1.5 py-0.5 rounded mono text-[9px] ${(u.facing || (u.team===1?'E':'W'))===d ? 'bg-amber-500 text-stone-950 font-bold' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}">${d}</button>`).join('')}
+          </div>
         </div>
         <div class="mt-2 pt-2 border-t border-slate-800/80">
           <div class="flex items-center justify-between text-[10px] mono text-amber-300">
@@ -3007,6 +3021,279 @@ window.applyHitToBoard = () => {
   broadcastState();
 };
 
+
+// ===== WAVE 1 (v14): FACING & AUTO-CRIT, HP SHIELD, MVE OVERLAY, UNIT INSPECTOR =====
+let showMveRange = true;
+
+// Default facing & shield on unit creation
+const _v13AddUnitToGame = addUnitToGame;
+addUnitToGame = function(template, team) {
+  _v13AddUnitToGame(template, team);
+  const u = state.units[state.units.length - 1];
+  if (u) {
+    if (!u.facing) u.facing = team === 1 ? 'E' : 'W';
+    if (u.shield == null) u.shield = 0;
+  }
+};
+
+window.setUnitFacing = (id, dir) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  u.facing = dir;
+  renderBoardUnits();
+  drawBoard();
+  saveState();
+  broadcastState();
+};
+
+window.adjustShield = (id, delta) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  u.shield = Math.max(0, (u.shield ?? 0) + delta);
+  renderBoardUnits();
+  saveState();
+  broadcastState();
+};
+
+// Auto-update facing when moving a unit on canvas (mouse or touch)
+let _lastMovedPos = new Map();
+function syncAutoFacing() {
+  state.units.forEach(u => {
+    const prev = _lastMovedPos.get(u.id);
+    if (prev && u.r != null && u.c != null && (prev.r !== u.r || prev.c !== u.c)) {
+      const dr = u.r - prev.r, dc = u.c - prev.c;
+      if (Math.abs(dc) >= Math.abs(dr)) u.facing = dc > 0 ? 'E' : 'W';
+      else u.facing = dr > 0 ? 'S' : 'N';
+    }
+    if (u.r != null && u.c != null) _lastMovedPos.set(u.id, { r: u.r, c: u.c });
+  });
+}
+
+// MVE Range Dijkstra respecting Elevation, Flight & Teleport
+function getReachableTiles(unit) {
+  const reach = new Set();
+  if (!unit || unit.r == null || unit.c == null) return reach;
+  const maxMve = Math.max(0, unit.mve || 0);
+  const canFly = unit.mveType === 'Flight' || unit.mveType === 'Teleport';
+  const dist = new Map();
+  const pq = [{ r: unit.r, c: unit.c, cost: 0 }];
+  dist.set(`${unit.r},${unit.c}`, 0);
+  while (pq.length) {
+    pq.sort((a, b) => a.cost - b.cost);
+    const cur = pq.shift();
+    if (cur.cost > dist.get(`${cur.r},${cur.c}`)) continue;
+    reach.add(`${cur.r},${cur.c}`);
+    for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nr = cur.r + dr, nc = cur.c + dc;
+      if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) continue;
+      const t = state.grid[nr][nc];
+      const stepCost = canFly ? 1 : (1 + Math.max(0, t.elev - state.grid[cur.r][cur.c].elev));
+      const nCost = cur.cost + stepCost;
+      if (nCost <= maxMve) {
+        const key = `${nr},${nc}`;
+        if (!dist.has(key) || nCost < dist.get(key)) {
+          dist.set(key, nCost);
+          pq.push({ r: nr, c: nc, cost: nCost });
+        }
+      }
+    }
+  }
+  return reach;
+}
+
+// Wrap _origDrawBoard to draw MVE Range overlay & gold Facing arrows on tokens
+const _v13OrigDraw = _origDrawBoard;
+_origDrawBoard = function() {
+  syncAutoFacing();
+  _v13OrigDraw();
+
+  // 1. MVE Range overlay
+  if (showMveRange && !state.editorOpen) {
+    const sel = state.units.find(u => u.id === state.selectedUnitId);
+    if (sel && sel.r != null && sel.c != null) {
+      const reach = getReachableTiles(sel);
+      if (state.viewMode === '2d') {
+        const sz = getTileSize();
+        reach.forEach(key => {
+          const [r, c] = key.split(',').map(Number);
+          if (r === sel.r && c === sel.c) return;
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.22)';
+          ctx.fillRect(c * sz + 1, r * sz + 1, sz - 2, sz - 2);
+          ctx.strokeStyle = 'rgba(245, 208, 97, 0.72)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(c * sz + 1.5, r * sz + 1.5, sz - 3, sz - 3);
+        });
+      } else {
+        const { tw, th, eh } = getIsoMetrics();
+        const padX = tw, padY = eh * 5 + th;
+        const originX = state.rows * (tw / 2) + padX / 2;
+        const originY = padY;
+        reach.forEach(key => {
+          const [r, c] = key.split(',').map(Number);
+          if (r === sel.r && c === sel.c) return;
+          const t = state.grid[r][c];
+          const x = originX + (c - r) * (tw / 2);
+          const y = originY + (c + r) * (th / 2) - t.elev * eh;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + tw / 2, y + th / 2);
+          ctx.lineTo(x, y + th);
+          ctx.lineTo(x - tw / 2, y + th / 2);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(245, 208, 97, 0.85)';
+          ctx.stroke();
+        });
+      }
+    }
+  }
+
+  // 2. Facing arrows on unit tokens
+  const dirVec = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+  state.units.forEach(u => {
+    if (u.r == null || u.c == null) return;
+    const f = u.facing || (u.team === 1 ? 'E' : 'W');
+    const [dx, dy] = dirVec[f] || [1, 0];
+    let cx, cy, rad;
+    if (state.viewMode === '2d') {
+      const sz = getTileSize();
+      cx = u.c * sz + sz / 2;
+      cy = u.r * sz + sz / 2;
+      rad = sz * 0.38;
+    } else {
+      const { tw, th, eh } = getIsoMetrics();
+      const padX = tw, padY = eh * 5 + th;
+      const originX = state.rows * (tw / 2) + padX / 2;
+      const originY = padY;
+      const t = state.grid[u.r][u.c];
+      cx = originX + (u.c - u.r) * (tw / 2);
+      cy = originY + (u.c + u.r) * (th / 2) - t.elev * eh + th / 2 - Math.round(8 * state.zoom);
+      rad = Math.round(13 * state.zoom);
+    }
+    const tipX = cx + dx * (rad + 4);
+    const tipY = cy + dy * (rad + 4);
+    const perpX = -dy * 4, perpY = dx * 4;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(cx + dx * (rad - 2) + perpX, cy + dy * (rad - 2) + perpY);
+    ctx.lineTo(cx + dx * (rad - 2) - perpX, cy + dy * (rad - 2) - perpY);
+    ctx.closePath();
+    ctx.fillStyle = '#f5d061';
+    ctx.fill();
+  });
+};
+
+document.getElementById('toggle-mve-btn').addEventListener('click', () => {
+  showMveRange = !showMveRange;
+  const btn = document.getElementById('toggle-mve-btn');
+  btn.textContent = showMveRange ? 'MVE Range: ON' : 'MVE Range: OFF';
+  btn.classList.toggle('bg-amber-500/20', showMveRange);
+  btn.classList.toggle('text-amber-200', showMveRange);
+  btn.classList.toggle('bg-slate-800', !showMveRange);
+  btn.classList.toggle('text-slate-400', !showMveRange);
+  drawBoard();
+});
+
+// Auto-Crit Backstab Detection in Damage Calc
+function checkBackstabCrit() {
+  const badge = document.getElementById('backstab-badge');
+  const atk = state.units.find(u => u.id === calcAtkBoardId);
+  const def = state.units.find(u => u.id === calcDefBoardId);
+  if (!atk || !def || atk.r == null || def.r == null) {
+    badge.classList.add('hidden');
+    return;
+  }
+  const f = def.facing || (def.team === 1 ? 'E' : 'W');
+  const dr = atk.r - def.r, dc = atk.c - def.c;
+  let isBackstab = false;
+  if (f === 'N' && dr > 0 && Math.abs(dr) >= Math.abs(dc)) isBackstab = true;
+  if (f === 'S' && dr < 0 && Math.abs(dr) >= Math.abs(dc)) isBackstab = true;
+  if (f === 'E' && dc < 0 && Math.abs(dc) >= Math.abs(dr)) isBackstab = true;
+  if (f === 'W' && dc > 0 && Math.abs(dc) >= Math.abs(dr)) isBackstab = true;
+  badge.classList.toggle('hidden', !isBackstab);
+  document.getElementById('is-crit').checked = isBackstab;
+}
+
+const _v13SetCalcUnit = setCalcUnit;
+setCalcUnit = function(u, role) {
+  _v13SetCalcUnit(u, role);
+  checkBackstabCrit();
+  calculate();
+};
+
+// Shield absorption on Apply Hit
+const _v13ApplyHit = window.applyHitToBoard;
+window.applyHitToBoard = () => {
+  const def = state.units.find(x => x.id === calcDefBoardId);
+  const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+  if (def && (def.shield ?? 0) > 0 && dmg > 0) {
+    const absorbed = Math.min(def.shield, dmg);
+    def.shield -= absorbed;
+    // Temporarily reduce displayed damage so _v13ApplyHit only subtracts overflow HP
+    const dmgEl = document.getElementById('calc-final-dmg');
+    const origText = dmgEl.textContent;
+    dmgEl.textContent = String(dmg - absorbed);
+    _v13ApplyHit();
+    dmgEl.textContent = origText;
+  } else {
+    _v13ApplyHit();
+  }
+};
+
+// Unit Inspector Modal
+window.openUnitInspector = id => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  const skills = getUnitSkills(u);
+  const itemObj = u.item ? DDA_ITEMS.find(it => it.name.toLowerCase() === u.item.toLowerCase()) : null;
+  document.getElementById('uim-name').textContent = u.name;
+  document.getElementById('uim-meta').innerHTML = `
+    <span class="elem-badge elem-${u.element}">${u.element}</span>
+    <span class="mono">P${u.team}</span>
+    <span>• Facing: <strong class="text-amber-300">${u.facing || (u.team===1?'E':'W')}</strong></span>
+    ${u.mveType && u.mveType !== 'Standard' ? `<span>• ${u.mveType}</span>` : ''}
+  `;
+  document.getElementById('uim-body').innerHTML = `
+    <div class="grid grid-cols-4 gap-2 text-center mono">
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">HP</div><div class="font-bold text-emerald-400">${u.hp}/${u.maxHp}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">SHIELD</div><div class="font-bold text-sky-300">${u.shield ?? 0}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">STAM</div><div class="font-bold text-amber-300">${u.stam ?? 0}/${u.maxStam ?? 12}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">AMMO</div><div class="font-bold text-cyan-300">${u.ammo ?? 0}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">ATK</div><div class="font-bold text-white">${u.atk}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">ARM</div><div class="font-bold text-white">${u.arm}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">RES</div><div class="font-bold text-white">${u.res}</div></div>
+      <div class="panel-inner p-2"><div class="text-[9px] text-slate-400">PRI / MVE</div><div class="font-bold text-amber-200">${u.pri} / ${u.mve}</div></div>
+    </div>
+    ${u.item ? `
+      <div class="panel-inner p-2.5 border-l-4 border-l-amber-400">
+        <div class="font-bold text-amber-200">🎒 ${u.item}</div>
+        <div class="text-[11px] text-slate-300 mt-0.5">${itemObj ? itemObj.desc : 'Custom item'}</div>
+      </div>` : ''}
+    <div>
+      <div class="text-[10px] uppercase font-bold text-amber-300 mb-1.5">Skills (${skills.length})</div>
+      <div class="space-y-1.5">
+        ${skills.map(sk => `
+          <div class="panel-inner p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-white">${sk.n}</span>
+              <span class="mono text-[10px] text-amber-300">${sk.d!=null?'DMG '+sk.d+' • ':''}${sk.cd ? sk.cd+' STAM' : '0 STAM'}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1">
+              ${sk.t ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[9px]">${sk.t}</span>` : ''}
+              ${sk.e ? `<span class="elem-badge elem-${sk.e==='E'?u.element:sk.e}" style="font-size:8px">${sk.e==='E'?u.element:sk.e}</span>` : ''}
+              ${sk.dis ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200 text-[9px]">Dis: ${sk.dis}</span>` : ''}
+              ${(sk.tg || []).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px]">${t}</span>`).join('')}
+            </div>
+            ${sk.fx ? `<div class="text-[11px] text-slate-300 mt-1 leading-snug">${sk.fx}</div>` : ''}
+          </div>`).join('') || '<div class="text-slate-500">No skills recorded.</div>'}
+      </div>
+    </div>
+  `;
+  document.getElementById('unit-inspector-modal').classList.remove('hidden');
+};
+window.closeUnitInspector = () => document.getElementById('unit-inspector-modal').classList.add('hidden');
+
 // Init
 loadPresets();
 renderDraftSearch();
@@ -3116,6 +3403,21 @@ if ('serviceWorker' in navigator) {
       </label>
     </div>
     <div id="ipm-list" class="space-y-1.5 overflow-y-auto scrollbar-thin flex-1 pr-1"></div>
+  </div>
+</div>
+
+
+<!-- Unit Inspector Modal -->
+<div id="unit-inspector-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+  <div class="panel w-full max-w-xl max-h-[88vh] flex flex-col p-4 shadow-2xl">
+    <div class="flex items-start justify-between gap-2 pb-3 border-b border-amber-500/25">
+      <div>
+        <h3 id="uim-name" class="text-base font-bold text-amber-200">Unit Name</h3>
+        <div id="uim-meta" class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-300"></div>
+      </div>
+      <button onclick="closeUnitInspector()" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+    </div>
+    <div id="uim-body" class="overflow-y-auto scrollbar-thin flex-1 py-3 space-y-3 text-xs"></div>
   </div>
 </div>
 
