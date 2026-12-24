@@ -1384,7 +1384,7 @@ function calculate() {
   const stealthMod = document.getElementById('is-stealth').checked ? 1.1 : 1;
   const bonusMods = parseInt(document.getElementById('bonus_mods').value, 10) || 0;
 
-  let raw = pow * ((100 + atk) / (100 + def));
+  let raw = pow > 0 ? ((pow * 0.44 * ((atk + 56.25) / (def + 56.25))) + 5) : 0;
   raw *= critMod * elevMod * stealthMod;
   raw *= (1 + bonusMods * 0.05);
   const rounded = Math.round(raw / 5) * 5;
@@ -2491,7 +2491,7 @@ calculate = function() {
   const perHit = [];
   let totalDmg = 0;
   for (let h = 0; h < hits; h++) {
-    let raw = pow * ((100 + atk) / (100 + curDef));
+    let raw = pow > 0 ? ((pow * 0.44 * ((atk + 56.25) / (curDef + 56.25))) + 5) : 0;
     raw *= critMod * elevMod * stealthMod * (1 + bonusMods * 0.05);
     const dmg = Math.round(raw / 5) * 5;
     perHit.push(dmg);
@@ -3706,8 +3706,8 @@ calculate = function() {
   };
 
   for (let h = 0; h < hits; h++) {
-    const raw1 = pow1 * ((100 + atk) / (100 + getDef(t1))) * mult;
-    const raw2 = pow2 * ((100 + atk) / (100 + getDef(t2))) * mult;
+    const raw1 = pow1 > 0 ? (((pow1 * 0.44 * ((atk + 56.25) / (getDef(t1) + 56.25))) + 5) * mult) : 0;
+    const raw2 = pow2 > 0 ? (((pow2 * 0.44 * ((atk + 56.25) / (getDef(t2) + 56.25))) + 5) * mult) : 0;
     const d1 = Math.round(raw1 / 5) * 5;
     const d2 = Math.round(raw2 / 5) * 5;
     totalP1 += d1; totalP2 += d2;
