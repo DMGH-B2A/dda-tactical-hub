@@ -570,12 +570,36 @@
           </label>
           <label class="flex items-center justify-between gap-2">
             <span class="text-slate-400">Damage Type</span>
-            <select id="damage-type" class="input-dark w-28">
+            <select id="damage-type" class="input-dark w-32">
               <option value="physical">Physical (ARM)</option>
               <option value="magic">Magic (RES)</option>
               <option value="tech">Tech (5 DEF)</option>
+              <option value="hybrid">Hybrid (2 Types)</option>
             </select>
           </label>
+          <div id="hybrid-inputs" class="hidden pt-2 mt-1 border-t border-amber-500/20 space-y-2">
+            <div class="text-[10px] uppercase font-bold text-amber-300">Hybrid Split</div>
+            <label class="flex items-center justify-between gap-2">
+              <span class="text-slate-400">Part 1 Type</span>
+              <select id="hybrid-type-1" class="input-dark w-28">
+                <option value="physical" selected>Physical (ARM)</option>
+                <option value="magic">Magic (RES)</option>
+                <option value="tech">Tech (5 DEF)</option>
+              </select>
+            </label>
+            <label class="flex items-center justify-between gap-2">
+              <span class="text-slate-400">Part 2 Base DMG</span>
+              <input type="number" id="atk_pow_2" value="0" step="5" class="input-dark w-24 mono text-right">
+            </label>
+            <label class="flex items-center justify-between gap-2">
+              <span class="text-slate-400">Part 2 Type</span>
+              <select id="hybrid-type-2" class="input-dark w-28">
+                <option value="physical">Physical (ARM)</option>
+                <option value="magic" selected>Magic (RES)</option>
+                <option value="tech">Tech (5 DEF)</option>
+              </select>
+            </label>
+          </div>
           <div class="flex items-center justify-between gap-2">
             <span class="text-slate-400">Skill Element</span>
             <span id="calc-skill-elem" class="text-[11px] font-semibold text-cyan-300">—</span>
@@ -3600,6 +3624,188 @@ handlePeerMessage = function(msg) {
     if (Array.isArray(msg.combatLog)) { state.combatLog = msg.combatLog; renderCombatLog(); }
   }
   _v14HandlePeer(msg);
+};
+
+
+// ===== v17: HYBRID ATTACKS IN DAMAGE CALC =====
+function updateHybridVisibility() {
+  const isHybrid = document.getElementById('damage-type').value === 'hybrid';
+  document.getElementById('hybrid-inputs').classList.toggle('hidden', !isHybrid);
+}
+document.getElementById('damage-type').addEventListener('change', () => { updateHybridVisibility(); calculate(); });
+['hybrid-type-1', 'atk_pow_2', 'hybrid-type-2'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculate);
+  document.getElementById(id).addEventListener('change', calculate);
+});
+
+// Auto-detect hybrid skills like "Dmg: 40 Physical 45 Magic" or "50 Physical <Instinct> + 15 Magic <Logic>"
+const _v15ApplySkill = applySkillToCalc;
+applySkillToCalc = function(sk) {
+  const fx = sk.fx || '';
+  const parts = [...fx.matchAll(/(\d+)\s*(physical|magic|tech)\b/gi)];
+  if (parts.length >= 2) {
+    document.getElementById('damage-type').value = 'hybrid';
+    updateHybridVisibility();
+    document.getElementById('atk_pow').value = parseInt(parts[0][1], 10);
+    document.getElementById('hybrid-type-1').value = parts[0][2].toLowerCase();
+    document.getElementById('atk_pow_2').value = parseInt(parts[1][1], 10);
+    document.getElementById('hybrid-type-2').value = parts[1][2].toLowerCase();
+    // Temporarily pass clone without t so _v15ApplySkill doesn't overwrite damage-type
+    const clone = { ...sk, t: '', d: parseInt(parts[0][1], 10) };
+    _v15ApplySkill(clone);
+    return;
+  }
+  _v15ApplySkill(sk);
+  updateHybridVisibility();
+};
+
+// Override calculate to support Hybrid (2 damage components, each shredding its own defense per hit)
+const _v15Calc = calculate;
+calculate = function() {
+  const type = document.getElementById('damage-type').value;
+  if (type !== 'hybrid') {
+    _v15Calc();
+    return;
+  }
+
+  const pow1 = parseFloat(document.getElementById('atk_pow').value) || 0;
+  const pow2 = parseFloat(document.getElementById('atk_pow_2').value) || 0;
+  let t1 = document.getElementById('hybrid-type-1').value;
+  let t2 = document.getElementById('hybrid-type-2').value;
+
+  const isMutated = !!(selectedCalcDefUnit && selectedCalcDefUnit.statuses && selectedCalcDefUnit.statuses['Mutate ☢️']);
+  if (isMutated && t1 === 'tech') t1 = 'magic';
+  if (isMutated && t2 === 'tech') t2 = 'magic';
+
+  let atk = parseFloat(document.getElementById('c_atk').value) || 0;
+  let arm = parseFloat(document.getElementById('e_arm').value) || 0;
+  let res = parseFloat(document.getElementById('e_res').value) || 0;
+  const maxHp = parseFloat(document.getElementById('e_hp').value) || 100;
+
+  if (document.getElementById('apply-cs-atk').checked && selectedCalcAtkUnit?.element === 'Passion') atk += 20;
+  if (document.getElementById('apply-cs-def').checked && selectedCalcDefUnit?.element === 'Order') arm += 20;
+  if (document.getElementById('apply-cs-def').checked && selectedCalcDefUnit?.element === 'Logic') res += 20;
+
+  const isCrit = document.getElementById('is-crit').checked;
+  const critMod = isCrit ? (parseFloat(document.getElementById('crit_mod').value) || 1.25) : 1;
+  const elevMod = parseFloat(document.getElementById('elev-mod').value) || 1;
+  const stealthMod = document.getElementById('is-stealth').checked ? 1.1 : 1;
+  const bonusMods = parseInt(document.getElementById('bonus_mods').value, 10) || 0;
+  const hits = Math.max(1, Math.min(10, parseInt(document.getElementById('calc-hits').value, 10) || 1));
+  const mult = critMod * elevMod * stealthMod * (1 + bonusMods * 0.05);
+
+  let curArm = arm, curRes = res;
+  let totalDmg = 0, totalP1 = 0, totalP2 = 0;
+  const perHit = [];
+  let shredArm = 0, shredRes = 0;
+
+  const getDef = (t) => t === 'tech' ? 5 : t === 'magic' ? curRes : curArm;
+  const shred = (t) => {
+    if (t === 'physical') { curArm = Math.max(0, curArm - 5); shredArm += 5; }
+    else if (t === 'magic') { curRes = Math.max(0, curRes - 5); shredRes += 5; }
+  };
+
+  for (let h = 0; h < hits; h++) {
+    const raw1 = pow1 * ((100 + atk) / (100 + getDef(t1))) * mult;
+    const raw2 = pow2 * ((100 + atk) / (100 + getDef(t2))) * mult;
+    const d1 = Math.round(raw1 / 5) * 5;
+    const d2 = Math.round(raw2 / 5) * 5;
+    totalP1 += d1; totalP2 += d2;
+    perHit.push(d1 + d2);
+    totalDmg += (d1 + d2);
+    shred(t1);
+    if (t2 !== t1) shred(t2);
+  }
+
+  document.getElementById('calc-final-dmg').textContent = totalDmg;
+  const bd = document.getElementById('calc-hits-breakdown');
+  bd.classList.remove('hidden');
+  bd.textContent = hits > 1
+    ? `${hits} hits: ${perHit.join(' + ')} (${t1}: ${totalP1}, ${t2}: ${totalP2})`
+    : `Hybrid split: ${totalP1} ${t1} + ${totalP2} ${t2} = ${totalDmg}`;
+
+  const hpAfter = Math.max(0, maxHp - totalDmg);
+  let status = hpAfter === 0 ? ' • KO!' : (hpAfter <= maxHp * 0.25 ? ' • Critical State (CS❣)' : '');
+  document.getElementById('calc-hp-after').innerHTML = `Target HP: <span class="mono font-bold text-white">${maxHp} → ${hpAfter}</span><span class="text-red-400 font-semibold">${status}</span>`;
+
+  const shredParts = [];
+  if (shredArm) shredParts.push(`−${shredArm} ARM`);
+  if (shredRes) shredParts.push(`−${shredRes} RES`);
+  document.getElementById('calc-shred-note').textContent = shredParts.length
+    ? `Hybrid Shred: Defender loses ${shredParts.join(' & ')}`
+    : 'Tech hybrid: no ARM/RES shred';
+  document.getElementById('calc-formula').textContent = `hybrid (${t1} ${pow1} + ${t2} ${pow2}) • ARM ${arm} / RES ${res} • crit ${critMod}x`;
+
+  // Recoil note
+  const pct = parseFloat(document.getElementById('calc-recoil-pct').value) || 0;
+  const rNote = document.getElementById('calc-recoil-note');
+  if (pct > 0) {
+    const isCorrupt = !!(selectedCalcAtkUnit && selectedCalcAtkUnit.statuses && selectedCalcAtkUnit.statuses['Corrupt 👿']);
+    const recDmg = isCorrupt ? 0 : roundNearest5(totalDmg * (pct / 100));
+    rNote.classList.remove('hidden');
+    rNote.textContent = isCorrupt ? `👿 Corrupted Attacker: Immune to ${pct}% Recoil (0 DMG)` : `Recoil (${pct}%): Attacker takes −${recDmg} HP`;
+  } else {
+    rNote.classList.add('hidden');
+  }
+
+  const applyBtn = document.getElementById('apply-hit-btn');
+  const defUnit = state.units.find(u => u.id === calcDefBoardId);
+  if (defUnit) {
+    applyBtn.classList.remove('hidden');
+    applyBtn.textContent = `Apply Hybrid Hit to ${defUnit.name} (−${totalDmg} HP${shredParts.length ? ', ' + shredParts.join(' & ') : ''})`;
+  } else {
+    applyBtn.classList.add('hidden');
+  }
+};
+
+// Update Apply Hit to shred both ARM & RES for Hybrid attacks
+const _v15ApplyHit = window.applyHitToBoard;
+window.applyHitToBoard = () => {
+  const type = document.getElementById('damage-type').value;
+  if (type !== 'hybrid') {
+    _v15ApplyHit();
+    return;
+  }
+  pushUndoSnapshot();
+  const atk = state.units.find(x => x.id === calcAtkBoardId);
+  const def = state.units.find(x => x.id === calcDefBoardId);
+  if (!def) return;
+  const dmg = parseInt(document.getElementById('calc-final-dmg').textContent, 10) || 0;
+  const hits = Math.max(1, Math.min(10, parseInt(document.getElementById('calc-hits').value, 10) || 1));
+  let t1 = document.getElementById('hybrid-type-1').value;
+  let t2 = document.getElementById('hybrid-type-2').value;
+  if (def.statuses && def.statuses['Mutate ☢️']) {
+    if (t1 === 'tech') t1 = 'magic';
+    if (t2 === 'tech') t2 = 'magic';
+  }
+  // Shield absorbs first
+  let remaining = dmg;
+  if ((def.shield ?? 0) > 0 && remaining > 0) {
+    const abs = Math.min(def.shield, remaining);
+    def.shield -= abs;
+    remaining -= abs;
+  }
+  def.hp = Math.max(0, def.hp - remaining);
+  if (t1 === 'physical' || t2 === 'physical') def.arm = Math.max(0, def.arm - 5 * hits);
+  if (t1 === 'magic' || t2 === 'magic') def.res = Math.max(0, def.res - 5 * hits);
+
+  // Stamina cost & Recoil on Attacker
+  let recDmg = 0;
+  if (atk) {
+    if (currentSelectedSkill && currentSelectedSkill.cd > 0) {
+      atk.stam = Math.max(0, (atk.stam ?? atk.maxStam ?? 12) - currentSelectedSkill.cd);
+    }
+    const pct = parseFloat(document.getElementById('calc-recoil-pct').value) || 0;
+    const isCorrupt = !!(atk.statuses && atk.statuses['Corrupt 👿']);
+    if (pct > 0 && !isCorrupt) {
+      recDmg = roundNearest5(dmg * (pct / 100));
+      atk.hp = Math.max(0, atk.hp - recDmg);
+    }
+  }
+  const skName = currentSelectedSkill ? currentSelectedSkill.n : 'Hybrid Attack';
+  addLogEntry(`⚔️ ${atk ? atk.name : 'Attacker'} used ${skName} on ${def.name} for ${dmg} DMG${recDmg ? ` (Recoil −${recDmg} HP)` : ''}`);
+  renderBoardUnits(); renderTurnOrder(); drawBoard(); setCalcUnit(def, 'def'); renderCalcBoardPickers();
+  saveState(); broadcastState();
 };
 
 // Init
