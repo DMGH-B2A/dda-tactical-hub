@@ -1135,6 +1135,46 @@ function renderBoardUnits() {
             <button onclick="event.stopPropagation();surgeUnit(${u.id},2)" title="Full stamina refill" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-yellow-400/20 hover:bg-yellow-400/40 border border-yellow-400/40 text-yellow-200">Surge 2</button>
           </div>
         </div>
+        <div class="mt-2 pt-1.5 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-1 text-[10px]">
+          <div class="flex items-center gap-1">
+            <span class="text-slate-400">Ammo:</span>
+            <button onclick="event.stopPropagation();adjustAmmo(${u.id},-1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">−</button>
+            <span class="mono font-bold text-cyan-300 px-1">${u.ammo ?? 0}</span>
+            <button onclick="event.stopPropagation();adjustAmmo(${u.id},1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">+</button>
+          </div>
+          <select onclick="event.stopPropagation()" onchange="addUnitStatus(${u.id},this.value);this.selectedIndex=0;" class="input-dark text-[10px] py-0.5 px-1.5">
+            <option value="">+ Status</option>
+            <option value="Burn 🔥">Burn 🔥 (5% Max)</option>
+            <option value="Harsh Burn 💥">Harsh Burn 💥 (10%)</option>
+            <option value="Poison ☠️">Poison ☠️ (+5% Cur)</option>
+            <option value="Bleed 🩸">Bleed 🩸</option>
+            <option value="Frostbite ❄️">Frostbite ❄️</option>
+            <option value="Freeze 🧊">Freeze 🧊</option>
+            <option value="Stun 🌟">Stun 🌟</option>
+            <option value="Daze 💤">Daze 💤</option>
+            <option value="Paralyze ⚡">Paralyze ⚡</option>
+            <option value="Blind 👁‍🗨">Blind 👁‍🗨</option>
+            <option value="Root 🌿">Root 🌿</option>
+            <option value="Mutate ☢️">Mutate ☢️</option>
+            <option value="Corrupt 👿">Corrupt 👿</option>
+            <option value="Knockdown 💨">Knockdown 💨</option>
+            <option value="Knockup 🍃">Knockup 🍃</option>
+            <option value="Marred 🩹">Marred 🩹</option>
+          </select>
+        </div>
+        ${(u.statuses && Object.keys(u.statuses).length) ? `
+          <div class="mt-1.5 flex flex-wrap gap-1">
+            ${Object.entries(u.statuses).map(([st, cnt]) => `
+              <button onclick="event.stopPropagation();removeUnitStatus(${u.id},'${st.replace(/'/g,"\'")}')" title="Tap to remove" class="px-1.5 py-0.5 text-[9px] rounded bg-red-500/15 border border-red-500/35 text-red-200 hover:bg-red-500/30">${st}${cnt>1?' x'+cnt:''} ✕</button>
+            `).join('')}
+          </div>` : ''}
+        ${(u.cds && Object.keys(u.cds).length) ? `
+          <div class="mt-1.5 flex flex-wrap gap-1 items-center">
+            <span class="text-[9px] uppercase text-slate-500">CD:</span>
+            ${Object.entries(u.cds).map(([sk, cd]) => `
+              <button onclick="event.stopPropagation();tickUnitCd(${u.id},'${sk.replace(/'/g,"\'")}')" title="Tap to tick -1 CD" class="px-1.5 py-0.5 text-[9px] mono rounded bg-violet-500/20 border border-violet-500/40 text-violet-200 hover:bg-violet-500/40">${sk.slice(0,14)}: ${cd}</button>
+            `).join('')}
+          </div>` : ''}
       </div>`;
   }).join('');
 }
@@ -2781,6 +2821,177 @@ const _v8ApplyHit = window.applyHitToBoard;
 window.applyHitToBoard = () => { _v8ApplyHit(); broadcastState(); };
 canvas.addEventListener('mouseup', () => { if (net.conn?.open) broadcastState(); });
 canvas.addEventListener('touchend', () => { if (net.conn?.open) broadcastState(); });
+
+
+// ===== STATUS EFFECTS, COOLDOWNS, AMMO & ROUND AUTO-TICK =====
+function roundNearest5(n) { return Math.round(n / 5) * 5; }
+
+function parseInitialAmmo(itemName) {
+  if (!itemName) return 0;
+  const it = DDA_ITEMS.find(x => x.name.toLowerCase() === itemName.toLowerCase());
+  if (!it) return 0;
+  const m = (it.desc || '').match(/\+\s*(\d+)\s*Ammo/i);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+// Auto-initialize ammo when deploying from Draft
+const _v10AddUnitToGame = addUnitToGame;
+addUnitToGame = function(template, team) {
+  _v10AddUnitToGame(template, team);
+  const u = state.units[state.units.length - 1];
+  if (u) {
+    u.ammo = parseInitialAmmo(u.item || template.item || '');
+    if (!u.statuses) u.statuses = {};
+    if (!u.cds) u.cds = {};
+  }
+};
+
+window.adjustAmmo = (id, delta) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  u.ammo = Math.max(0, (u.ammo ?? 0) + delta);
+  renderBoardUnits();
+  saveState();
+  broadcastState();
+};
+
+window.addUnitStatus = (id, st) => {
+  if (!st) return;
+  const u = state.units.find(x => x.id === id);
+  if (!u) return;
+  if (!u.statuses) u.statuses = {};
+  if (st.startsWith('Poison')) {
+    if (u.statuses['Mutate ☢️']) return; // Mutated units cannot be poisoned
+    u.statuses[st] = Math.min(5, (u.statuses[st] || 0) + 1);
+  } else {
+    if (st === 'Mutate ☢️') {
+      delete u.statuses['Poison ☠️'];
+      u.stealthed = false;
+    }
+    if (st === 'Corrupt 👿') {
+      delete u.statuses['Burn 🔥'];
+      delete u.statuses['Harsh Burn 💥'];
+      delete u.statuses['Freeze 🧊'];
+    }
+    if ((st.startsWith('Burn') || st.startsWith('Harsh Burn') || st.startsWith('Freeze')) && u.statuses['Corrupt 👿']) return;
+    u.statuses[st] = 1;
+  }
+  renderBoardUnits();
+  drawBoard();
+  saveState();
+  broadcastState();
+  if (selectedCalcDefUnit?.id === id) calculate();
+};
+
+window.removeUnitStatus = (id, st) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u || !u.statuses) return;
+  delete u.statuses[st];
+  renderBoardUnits();
+  saveState();
+  broadcastState();
+  if (selectedCalcDefUnit?.id === id) calculate();
+};
+
+window.tickUnitCd = (id, skName) => {
+  const u = state.units.find(x => x.id === id);
+  if (!u || !u.cds || u.cds[skName] == null) return;
+  u.cds[skName] -= 1;
+  if (u.cds[skName] <= 0) delete u.cds[skName];
+  renderBoardUnits();
+  saveState();
+  broadcastState();
+};
+
+function tickRoundEffects() {
+  state.units.forEach(u => {
+    // 1. Tick Cooldowns -1
+    if (u.cds) {
+      for (const k of Object.keys(u.cds)) {
+        u.cds[k] -= 1;
+        if (u.cds[k] <= 0) delete u.cds[k];
+      }
+    }
+    // 2. Tick Burn / Harsh Burn / Poison damage (rounded to nearest 5)
+    if (u.statuses && u.hp > 0) {
+      let dot = 0;
+      if (u.statuses['Burn 🔥']) dot += roundNearest5((u.maxHp || 100) * 0.05);
+      if (u.statuses['Harsh Burn 💥']) dot += roundNearest5((u.maxHp || 100) * 0.10);
+      if (u.statuses['Poison ☠️']) {
+        const stacks = Math.min(5, u.statuses['Poison ☠️']);
+        dot += roundNearest5(u.hp * (0.05 * stacks));
+      }
+      if (dot > 0) u.hp = Math.max(0, u.hp - dot);
+    }
+  });
+  renderBoardUnits();
+  renderTurnOrder();
+  drawBoard();
+  saveState();
+  broadcastState();
+}
+
+// Hook Round Tick onto +1 Round and Next Turn wrap-around
+document.getElementById('add-round-btn').addEventListener('click', tickRoundEffects);
+const nextTurnBtn = document.getElementById('next-turn-btn');
+nextTurnBtn.addEventListener('click', () => {
+  if (state.units.length && state.turnIndex === 0) {
+    tickRoundEffects();
+  }
+});
+
+// Track selected skill in Calc so Apply Hit sets CD & consumes Ammo
+let currentSelectedSkill = null;
+const _v10ApplySkill = applySkillToCalc;
+applySkillToCalc = function(sk) {
+  currentSelectedSkill = sk;
+  _v10ApplySkill(sk);
+};
+
+// Apply Mutate ☢️ rule (Tech -> Magic) in Damage Calc
+const _v10Calc = calculate;
+calculate = function() {
+  const typeEl = document.getElementById('damage-type');
+  const isMutated = !!(selectedCalcDefUnit && selectedCalcDefUnit.statuses && selectedCalcDefUnit.statuses['Mutate ☢️']);
+  let mutatedConverted = false;
+  const origType = typeEl.value;
+  if (isMutated && origType === 'tech') {
+    typeEl.value = 'magic';
+    mutatedConverted = true;
+  }
+  _v10Calc();
+  if (mutatedConverted) {
+    typeEl.value = origType;
+    const shredNote = document.getElementById('calc-shred-note');
+    shredNote.textContent = '☢️ Mutated Target: Tech converted to Magic (uses RES, −5 RES/hit)';
+  }
+};
+
+// Hook Apply Hit to set Attacker Skill CD & deduct Ammo if applicable
+const _v10ApplyHit = window.applyHitToBoard;
+window.applyHitToBoard = () => {
+  const atkUnit = state.units.find(x => x.id === calcAtkBoardId);
+  if (atkUnit && currentSelectedSkill) {
+    if (currentSelectedSkill.cd > 0) {
+      if (!atkUnit.cds) atkUnit.cds = {};
+      atkUnit.cds[currentSelectedSkill.n] = currentSelectedSkill.cd;
+    }
+    const mAmmo = (currentSelectedSkill.fx || '').match(/consumes?\s*(\d+)\s*ammo/i);
+    if (mAmmo) {
+      atkUnit.ammo = Math.max(0, (atkUnit.ammo ?? 0) - parseInt(mAmmo[1], 10));
+    }
+  }
+  // Respect Mutate Tech->Magic shred on Defender too
+  const defUnit = state.units.find(x => x.id === calcDefBoardId);
+  const typeEl = document.getElementById('damage-type');
+  const isMutatedTech = !!(defUnit && defUnit.statuses && defUnit.statuses['Mutate ☢️'] && typeEl.value === 'tech');
+  if (isMutatedTech) typeEl.value = 'magic';
+  _v10ApplyHit();
+  if (isMutatedTech) typeEl.value = 'tech';
+  renderBoardUnits();
+  saveState();
+  broadcastState();
+};
 
 // Init
 loadPresets();
