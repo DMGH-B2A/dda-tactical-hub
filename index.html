@@ -382,6 +382,24 @@
             <canvas id="game-board-canvas" class="block mx-auto"></canvas>
           </div>
 
+          <!-- Docked Selected Unit Action Bar (Assisted Playable Mode) -->
+          <div id="unit-action-bar" class="hidden mt-3 panel-inner p-3 border-t-2 border-t-amber-400">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="uab-dot" class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                <span id="uab-name" class="font-bold text-xs text-amber-200 truncate">Unit</span>
+                <span id="uab-stats" class="mono text-[10px] text-slate-400"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="uab-move-btn" onclick="disarmSkill()" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-amber-500 text-stone-950">Move</button>
+                <button id="uab-surge-btn" onclick="surgeSelectedUnit()" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200">Wait & Surge 💛</button>
+                <button id="uab-cancel-btn" onclick="disarmSkill()" class="hidden px-2.5 py-1 text-[11px] font-semibold rounded bg-red-600/80 hover:bg-red-500 text-white">Cancel Aim</button>
+              </div>
+            </div>
+            <div id="uab-hint" class="hidden text-[11px] text-rose-300 mb-2 font-medium"></div>
+            <div id="uab-skills" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5"></div>
+          </div>
+
           <!-- Elevation Legend -->
           <div class="flex flex-wrap items-center gap-3 mt-2.5 text-[11px] text-slate-400">
             <span class="font-semibold text-slate-300">Elevation:</span>
@@ -3808,8 +3826,495 @@ window.applyHitToBoard = () => {
   saveState(); broadcastState();
 };
 
+
+// ===== v19: ASSISTED PLAYABLE MODE (ON-BOARD SKILL TARGETING, AOE & ATTACK PREVIEW) =====
+let armedSkill = null;
+let hoverBoardPos = null;
+let pendingAttack = null;
+
+function parseSkillDis(disStr) {
+  const s = (disStr || '').toLowerCase();
+  if (!s) return { min: 1, max: 1, mode: 'range' };
+  if (/\bself\b/.test(s)) return { min: 0, max: 0, mode: 'self' };
+  if (/\b(g|global)\b/.test(s)) return { min: 0, max: 99, mode: 'global' };
+  if (s.includes('?')) return { min: 0, max: 99, mode: 'ambush' };
+  const mRange = s.match(/(\d+)\s*[-–]\s*(\d+)/);
+  if (mRange) return { min: parseInt(mRange[1], 10), max: parseInt(mRange[2], 10), mode: 'range' };
+  const mSingle = s.match(/(\d+)/);
+  if (mSingle) {
+    const n = parseInt(mSingle[1], 10);
+    return { min: n === 0 ? 0 : 1, max: n, mode: 'range' };
+  }
+  return { min: 1, max: 1, mode: 'range' };
+}
+
+function getSkillAoeTiles(atkPos, tgtPos, sk) {
+  const tiles = new Set();
+  if (!tgtPos) return tiles;
+  const disStr = (sk.dis || '').toLowerCase();
+  const tags = (sk.tg || []).map(x => x.toLowerCase());
+  const fx = (sk.fx || '').toLowerCase();
+  const hasBurst = tags.includes('burst') || disStr.includes('burst') || fx.includes('adjacent');
+  const hasPiercing = tags.includes('piercing') || disStr.includes('piercing');
+  const mCrash = (sk.dis + ' ' + (sk.tg || []).join(' ')).match(/crash\s*(\d+)/i);
+  const crashN = mCrash ? parseInt(mCrash[1], 10) : 0;
+
+  const addTile = (r, c) => {
+    if (r >= 0 && r < state.rows && c >= 0 && c < state.cols) tiles.add(`${r},${c}`);
+  };
+
+  if (hasPiercing && atkPos) {
+    const dr = Math.sign(tgtPos.r - atkPos.r);
+    const dc = Math.sign(tgtPos.c - atkPos.c);
+    const range = parseSkillDis(sk.dis).max;
+    const steps = Math.min(range === 99 ? 15 : range, Math.max(Math.abs(tgtPos.r - atkPos.r), Math.abs(tgtPos.c - atkPos.c)) || 1);
+    if (dr !== 0 || dc !== 0) {
+      for (let i = 1; i <= steps; i++) addTile(atkPos.r + dr * i, atkPos.c + dc * i);
+    } else {
+      addTile(tgtPos.r, tgtPos.c);
+    }
+  } else {
+    addTile(tgtPos.r, tgtPos.c);
+  }
+
+  if (hasBurst) {
+    const center = (parseSkillDis(sk.dis).mode === 'self' && atkPos) ? atkPos : tgtPos;
+    [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr, dc]) => addTile(center.r + dr, center.c + dc));
+  }
+
+  if (crashN > 0 && atkPos) {
+    const dr = Math.sign(tgtPos.r - atkPos.r);
+    const dc = Math.sign(tgtPos.c - atkPos.c);
+    if (dr !== 0 || dc !== 0) {
+      for (let i = 1; i <= crashN; i++) addTile(tgtPos.r + dr * i, tgtPos.c + dc * i);
+    }
+  }
+
+  return tiles;
+}
+
+function getSkillRangeTiles(unit, sk) {
+  const tiles = new Set();
+  if (!unit || unit.r == null || unit.c == null) return tiles;
+  const rng = parseSkillDis(sk.dis);
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      if (rng.mode === 'ambush') {
+        if (state.grid[r][c].ambush) tiles.add(`${r},${c}`);
+      } else {
+        const d = Math.abs(r - unit.r) + Math.abs(c - unit.c);
+        if (d >= rng.min && d <= rng.max) tiles.add(`${r},${c}`);
+      }
+    }
+  }
+  return tiles;
+}
+
+function renderUnitActionBar() {
+  const bar = document.getElementById('unit-action-bar');
+  const u = state.units.find(x => x.id === state.selectedUnitId);
+  if (!u || state.editorOpen) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  document.getElementById('uab-dot').className = `w-2.5 h-2.5 rounded-full shrink-0 ${u.team === 1 ? 'bg-blue-500' : 'bg-red-500'}`;
+  document.getElementById('uab-name').textContent = u.name;
+  document.getElementById('uab-stats').textContent = `HP ${u.hp}/${u.maxHp} • STAM ${u.stam ?? 0}/${u.maxStam ?? 12} • MVE ${u.mve}`;
+
+  const moveBtn = document.getElementById('uab-move-btn');
+  const cancelBtn = document.getElementById('uab-cancel-btn');
+  const hint = document.getElementById('uab-hint');
+  if (armedSkill) {
+    moveBtn.className = 'px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-800 text-slate-300 hover:bg-slate-700';
+    cancelBtn.classList.remove('hidden');
+    hint.classList.remove('hidden');
+    hint.textContent = `Targeting: ${armedSkill.n} (Dis: ${armedSkill.dis || '1'}) — Tap any tile on the board to preview attack`;
+  } else {
+    moveBtn.className = 'px-2.5 py-1 text-[11px] font-semibold rounded bg-amber-500 text-stone-950';
+    cancelBtn.classList.add('hidden');
+    hint.classList.add('hidden');
+  }
+
+  const skills = getUnitSkills(u);
+  document.getElementById('uab-skills').innerHTML = skills.map((sk, idx) => {
+    const isPassive = (sk.tg || []).some(t => t.toLowerCase() === 'passive');
+    const isArmed = armedSkill && armedSkill.n === sk.n;
+    const lowStam = (sk.cd || 0) > (u.stam ?? 0);
+    return `
+      <button onclick="armUnitSkill(${idx})" class="text-left p-2 rounded-lg border transition text-[11px] ${
+        isArmed ? 'bg-red-900/50 border-red-400 ring-1 ring-red-400'
+        : isPassive ? 'bg-slate-900/50 border-slate-800 text-slate-400 opacity-75'
+        : 'bg-slate-900/90 border-amber-500/25 hover:border-amber-400/70'
+      }">
+        <div class="font-bold text-white truncate">${sk.n}</div>
+        <div class="mono text-[9px] mt-0.5 flex items-center justify-between gap-1">
+          <span class="text-amber-300">${sk.d != null ? 'DMG ' + sk.d : (isPassive ? 'Passive' : 'Utility')}</span>
+          <span class="${lowStam ? 'text-red-400' : 'text-slate-400'}">${sk.cd ? sk.cd + ' STAM' : '0 STAM'}</span>
+        </div>
+        ${sk.dis ? `<div class="text-[9px] text-slate-400 truncate mt-0.5">Dis: ${sk.dis}</div>` : ''}
+      </button>`;
+  }).join('') || '<div class="text-xs text-slate-500 col-span-full">No skills found for this unit.</div>';
+}
+
+window.armUnitSkill = idx => {
+  const u = state.units.find(x => x.id === state.selectedUnitId);
+  if (!u) return;
+  const skills = getUnitSkills(u);
+  const sk = skills[idx];
+  if (!sk) return;
+  if (armedSkill && armedSkill.n === sk.n) {
+    armedSkill = null;
+  } else {
+    armedSkill = sk;
+  }
+  renderUnitActionBar();
+  drawBoard();
+};
+
+window.disarmSkill = () => {
+  armedSkill = null;
+  renderUnitActionBar();
+  drawBoard();
+};
+
+window.surgeSelectedUnit = () => {
+  if (state.selectedUnitId != null) {
+    window.surgeUnit(state.selectedUnitId, 1);
+    renderUnitActionBar();
+  }
+};
+
+// Keep Action Bar synced when selecting units or toggling editor
+const _v18RenderBoardUnits = renderBoardUnits;
+renderBoardUnits = function() {
+  _v18RenderBoardUnits();
+  renderUnitActionBar();
+};
+document.getElementById('toggle-editor-btn').addEventListener('click', () => {
+  if (state.editorOpen) armedSkill = null;
+  renderUnitActionBar();
+});
+
+// Draw Skill Dis Range (Crimson) & AoE Splash (Amber-Orange) on canvas
+const _v18OrigDraw = _origDrawBoard;
+_origDrawBoard = function() {
+  _v18OrigDraw();
+  if (!armedSkill || state.editorOpen) return;
+  const sel = state.units.find(u => u.id === state.selectedUnitId);
+  if (!sel || sel.r == null || sel.c == null) return;
+
+  const rangeTiles = getSkillRangeTiles(sel, armedSkill);
+  const aoeTiles = hoverBoardPos ? getSkillAoeTiles({ r: sel.r, c: sel.c }, hoverBoardPos, armedSkill) : new Set();
+
+  const paintTile = (r, c, fill, stroke) => {
+    if (state.viewMode === '2d') {
+      const sz = getTileSize();
+      ctx.fillStyle = fill;
+      ctx.fillRect(c * sz + 1, r * sz + 1, sz - 2, sz - 2);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(c * sz + 1.5, r * sz + 1.5, sz - 3, sz - 3);
+    } else {
+      const { tw, th, eh } = getIsoMetrics();
+      const padX = tw, padY = eh * 5 + th;
+      const originX = state.rows * (tw / 2) + padX / 2;
+      const originY = padY;
+      const t = state.grid[r][c];
+      const x = originX + (c - r) * (tw / 2);
+      const y = originY + (c + r) * (th / 2) - t.elev * eh;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + tw / 2, y + th / 2);
+      ctx.lineTo(x, y + th);
+      ctx.lineTo(x - tw / 2, y + th / 2);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  };
+
+  rangeTiles.forEach(key => {
+    const [r, c] = key.split(',').map(Number);
+    if (!aoeTiles.has(key)) paintTile(r, c, 'rgba(220, 38, 38, 0.22)', 'rgba(248, 113, 113, 0.65)');
+  });
+  aoeTiles.forEach(key => {
+    const [r, c] = key.split(',').map(Number);
+    paintTile(r, c, 'rgba(245, 158, 11, 0.42)', '#fbbf24');
+  });
+};
+
+// Track hover position for live AoE preview
+canvas.addEventListener('mousemove', e => {
+  if (!armedSkill || state.editorOpen) return;
+  const pos = getTileFromEvent(e);
+  if (pos && (!hoverBoardPos || hoverBoardPos.r !== pos.r || hoverBoardPos.c !== pos.c)) {
+    hoverBoardPos = pos;
+    drawBoard();
+  }
+});
+
+// Intercept canvas click/tap in capture phase when a skill is armed so the unit does NOT move
+function interceptSkillTarget(clientX, clientY, e) {
+  if (!armedSkill || state.editorOpen) return;
+  const pos = getTileFromEvent({ clientX, clientY });
+  if (!pos) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  hoverBoardPos = pos;
+  drawBoard();
+  openAttackPreview(pos);
+}
+canvas.addEventListener('mousedown', e => interceptSkillTarget(e.clientX, e.clientY, e), true);
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) interceptSkillTarget(e.touches[0].clientX, e.touches[0].clientY, e);
+}, { capture: true, passive: false });
+
+// Compute damage for a single (attacker, defender, skill) pair using the official DDA Key formula
+function simulateAttackOnTarget(atk, def, sk) {
+  const fx = sk.fx || '';
+  const tags = (sk.tg || []).map(t => t.toLowerCase());
+  const disLow = (sk.dis || '').toLowerCase();
+  const isHigh = tags.includes('high') || disLow.includes('(high)');
+  const isLow = tags.includes('low') || disLow.includes('(low)');
+
+  // Backstab Crit check
+  let isCrit = false;
+  if (atk.r != null && def.r != null) {
+    const f = def.facing || (def.team === 1 ? 'E' : 'W');
+    const dr = atk.r - def.r, dc = atk.c - def.c;
+    if ((f === 'N' && dr > 0 && Math.abs(dr) >= Math.abs(dc)) ||
+        (f === 'S' && dr < 0 && Math.abs(dr) >= Math.abs(dc)) ||
+        (f === 'E' && dc < 0 && Math.abs(dc) >= Math.abs(dr)) ||
+        (f === 'W' && dc > 0 && Math.abs(dc) >= Math.abs(dr))) {
+      isCrit = true;
+    }
+  }
+
+  // Elevation & High/Low 1.1x check
+  let elevMod = 1;
+  const warnings = [];
+  if (atk.r != null && def.r != null) {
+    const aElev = state.grid[atk.r][atk.c].elev || 0;
+    const dElev = state.grid[def.r][def.c].elev || 0;
+    const defFlying = def.mveType === 'Flight' || !!(def.statuses && def.statuses['Knockup 🍃']);
+    const defDown = !!(def.statuses && def.statuses['Knockdown 💨']);
+    if (isHigh) {
+      if (dElev < aElev && !defFlying) warnings.push(`${def.name}: Low elevation (High skill may not hit)`);
+      if (dElev > aElev || defFlying) elevMod = 1.1;
+    }
+    if (isLow) {
+      if (dElev > aElev || defFlying) warnings.push(`${def.name}: Higher/Flying (Low skill cannot hit)`);
+      if (dElev < aElev || defDown) elevMod = 1.1;
+    }
+  }
+
+  const stealthMod = atk.stealthed ? 1.1 : 1;
+  const critMod = isCrit ? 1.25 : 1;
+  const mult = critMod * elevMod * stealthMod;
+
+  let atkStat = atk.atk || 0;
+  let arm = def.arm || 0;
+  let res = def.res || 0;
+  // Auto-apply CS❣ if <= 25% HP
+  if (atk.hp <= atk.maxHp * 0.25 && atk.element === 'Passion') atkStat += 20;
+  if (def.hp <= def.maxHp * 0.25 && def.element === 'Order') arm += 20;
+  if (def.hp <= def.maxHp * 0.25 && def.element === 'Logic') res += 20;
+
+  const isMutated = !!(def.statuses && def.statuses['Mutate ☢️']);
+  const mHits = fx.match(/hits?\s*(\d+)\s*times?/i);
+  const hits = mHits ? Math.min(10, parseInt(mHits[1], 10)) : 1;
+
+  // Check Hybrid vs Single
+  const hybridParts = [...fx.matchAll(/(\d+)\s*(physical|magic|tech)\b/gi)];
+  let totalDmg = 0, shredArm = 0, shredRes = 0;
+
+  if (hybridParts.length >= 2) {
+    const pow1 = parseInt(hybridParts[0][1], 10), pow2 = parseInt(hybridParts[1][1], 10);
+    let t1 = hybridParts[0][2].toLowerCase(), t2 = hybridParts[1][2].toLowerCase();
+    if (isMutated && t1 === 'tech') t1 = 'magic';
+    if (isMutated && t2 === 'tech') t2 = 'magic';
+    let curArm = arm, curRes = res;
+    const getD = t => t === 'tech' ? 5 : t === 'magic' ? curRes : curArm;
+    for (let h = 0; h < hits; h++) {
+      const r1 = pow1 > 0 ? (((pow1 * 0.44 * ((atkStat + 56.25) / (getD(t1) + 56.25))) + 5) * mult) : 0;
+      const r2 = pow2 > 0 ? (((pow2 * 0.44 * ((atkStat + 56.25) / (getD(t2) + 56.25))) + 5) * mult) : 0;
+      totalDmg += roundNearest5(r1) + roundNearest5(r2);
+      if (t1 === 'physical' || t2 === 'physical') { curArm = Math.max(0, curArm - 5); shredArm += 5; }
+      if (t1 === 'magic' || t2 === 'magic') { curRes = Math.max(0, curRes - 5); shredRes += 5; }
+    }
+  } else {
+    let pow = sk.d;
+    if (pow == null && fx.toLowerCase().includes('dmg:')) {
+      const s = fx.toLowerCase();
+      if (s.includes('missing hp')) pow = Math.max(0, (def.maxHp || 100) - (def.hp || 0));
+      else if (s.includes('arm')) pow = arm;
+      else if (s.includes('res')) pow = res;
+      else if (s.includes('current hp') && s.includes('½')) pow = Math.round((def.hp || 0) / 2);
+    }
+    pow = pow || 0;
+    let type = sk.t || 'physical';
+    if (isMutated && type === 'tech') type = 'magic';
+    let curDef = type === 'tech' ? 5 : type === 'magic' ? res : arm;
+    for (let h = 0; h < hits; h++) {
+      const raw = pow > 0 ? (((pow * 0.44 * ((atkStat + 56.25) / (curDef + 56.25))) + 5) * mult) : 0;
+      totalDmg += roundNearest5(raw);
+      if (type === 'physical') { curDef = Math.max(0, curDef - 5); shredArm += 5; }
+      else if (type === 'magic') { curDef = Math.max(0, curDef - 5); shredRes += 5; }
+    }
+  }
+
+  const shieldAbs = Math.min(def.shield ?? 0, totalDmg);
+  const hpDmg = Math.max(0, totalDmg - shieldAbs);
+  const hpAfter = Math.max(0, def.hp - hpDmg);
+
+  return { def, totalDmg, shieldAbs, hpDmg, hpAfter, shredArm, shredRes, isCrit, elevMod, stealthMod, hits, warnings };
+}
+
+function openAttackPreview(tgtPos) {
+  const atk = state.units.find(x => x.id === state.selectedUnitId);
+  if (!atk || !armedSkill) return;
+
+  const rangeTiles = getSkillRangeTiles(atk, armedSkill);
+  const aoeTiles = getSkillAoeTiles({ r: atk.r, c: atk.c }, tgtPos, armedSkill);
+  const isAoe = aoeTiles.size > 1;
+  const warnings = [];
+
+  if (!rangeTiles.has(`${tgtPos.r},${tgtPos.c}`)) {
+    warnings.push(`Target tile (${tgtPos.r},${tgtPos.c}) is outside Dis (${armedSkill.dis || '1'})`);
+  }
+
+  const hitUnits = state.units.filter(u => u.r != null && u.hp > 0 && aoeTiles.has(`${u.r},${u.c}`) && u.id !== atk.id);
+  const results = [];
+  hitUnits.forEach(def => {
+    if (!isAoe && def.stealthed && def.team !== atk.team) {
+      warnings.push(`${def.name} is Stealthed 👤 (cannot be hit by single-target skills)`);
+    }
+    const r = simulateAttackOnTarget(atk, def, armedSkill);
+    r.warnings.forEach(w => warnings.push(w));
+    results.push(r);
+  });
+
+  const stamCost = armedSkill.cd || 0;
+  if (stamCost > (atk.stam ?? 0)) warnings.push(`Not enough STAM (${atk.stam ?? 0}/${stamCost} needed)`);
+  const mAmmo = (armedSkill.fx || '').match(/consumes?\s*(\d+)\s*ammo/i);
+  const ammoCost = mAmmo ? parseInt(mAmmo[1], 10) : 0;
+  if (ammoCost > (atk.ammo ?? 0)) warnings.push(`Not enough Ammo (${atk.ammo ?? 0}/${ammoCost} needed)`);
+
+  let recoilPct = 0;
+  const mRec = (armedSkill.fx || '').match(/(\d+)\s*%\s*(?:of\s+damage\s+dealt\s+as\s+)?recoil/i);
+  if (mRec) recoilPct = parseInt(mRec[1], 10);
+  else if (atk.item && /psionic worm/i.test(atk.item)) recoilPct = 20;
+  const isCorrupt = !!(atk.statuses && atk.statuses['Corrupt 👿']);
+  const totalDealt = results.reduce((s, r) => s + r.totalDmg, 0);
+  const recoilDmg = (recoilPct > 0 && !isCorrupt) ? roundNearest5(totalDealt * (recoilPct / 100)) : 0;
+
+  pendingAttack = { atk, sk: armedSkill, tgtPos, results, stamCost, ammoCost, recoilDmg };
+
+  document.getElementById('apm-title').textContent = `${atk.name} → ${armedSkill.n}`;
+  document.getElementById('apm-sub').textContent = `Target (${tgtPos.r},${tgtPos.c}) • ${isAoe ? `AoE (${aoeTiles.size} tiles)` : 'Single Target'} • ${armedSkill.t || 'skill'}`;
+
+  const wEl = document.getElementById('apm-warnings');
+  if (warnings.length) {
+    wEl.classList.remove('hidden');
+    wEl.innerHTML = warnings.map(w => `<div>⚠ ${w}</div>`).join('');
+  } else {
+    wEl.classList.add('hidden');
+  }
+
+  const tEl = document.getElementById('apm-targets');
+  if (!results.length) {
+    tEl.innerHTML = '<div class="panel-inner p-3 text-xs text-slate-400 text-center">No enemy units on the targeted tile(s). Confirm to still spend STAM/Ammo and log use.</div>';
+  } else {
+    tEl.innerHTML = results.map(r => `
+      <div class="panel-inner p-2.5 flex items-center justify-between gap-2 text-xs border-l-4 ${r.def.team===1?'border-l-blue-500':'border-l-red-500'}">
+        <div>
+          <div class="font-bold text-white flex items-center gap-1.5">
+            ${r.def.name}
+            ${r.isCrit ? '<span class="px-1 py-0.5 text-[9px] rounded bg-amber-500/25 text-amber-200">CRIT 1.25x</span>' : ''}
+            ${r.elevMod > 1 ? '<span class="px-1 py-0.5 text-[9px] rounded bg-emerald-500/20 text-emerald-300">ELEV 1.1x</span>' : ''}
+            ${r.stealthMod > 1 ? '<span class="px-1 py-0.5 text-[9px] rounded bg-violet-500/25 text-violet-200">STEALTH 1.1x</span>' : ''}
+          </div>
+          <div class="mono text-[10px] text-slate-300 mt-0.5">
+            HP ${r.def.hp} → <strong class="${r.hpAfter===0?'text-red-400':'text-white'}">${r.hpAfter}</strong>${r.hpAfter===0?' (KO!)':''}
+            ${r.shieldAbs ? ` • 🛡 −${r.shieldAbs}` : ''}
+            ${r.shredArm ? ` • −${r.shredArm} ARM` : ''}${r.shredRes ? ` • −${r.shredRes} RES` : ''}
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-xl font-extrabold mono text-amber-300">${r.totalDmg}</div>
+          <div class="text-[9px] text-slate-400">${r.hits > 1 ? r.hits + ' hits' : 'DMG'}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  const costBadges = [];
+  if (stamCost) costBadges.push(`<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200">−${stamCost} STAM</span>`);
+  if (ammoCost) costBadges.push(`<span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-200">−${ammoCost} Ammo</span>`);
+  if (recoilDmg) costBadges.push(`<span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-200">Recoil −${recoilDmg} HP</span>`);
+  document.getElementById('apm-costs').innerHTML = costBadges.join('');
+  document.getElementById('apm-fx').textContent = armedSkill.fx || 'No additional effect text.';
+
+  document.getElementById('attack-preview-modal').classList.remove('hidden');
+}
+
+function closeAttackPreview() {
+  document.getElementById('attack-preview-modal').classList.add('hidden');
+  pendingAttack = null;
+}
+window.closeAttackPreview = closeAttackPreview;
+
+window.confirmBoardAttack = () => {
+  if (!pendingAttack) return;
+  pushUndoSnapshot();
+  const { atk, sk, results, stamCost, ammoCost, recoilDmg } = pendingAttack;
+
+  if (stamCost > 0) atk.stam = Math.max(0, (atk.stam ?? atk.maxStam ?? 12) - stamCost);
+  if (ammoCost > 0) atk.ammo = Math.max(0, (atk.ammo ?? 0) - ammoCost);
+  if (recoilDmg > 0) atk.hp = Math.max(0, atk.hp - recoilDmg);
+  if (atk.stealthed && results.length > 0) atk.stealthed = false;
+
+  results.forEach(r => {
+    if (r.shieldAbs > 0) r.def.shield = Math.max(0, (r.def.shield ?? 0) - r.shieldAbs);
+    r.def.hp = r.hpAfter;
+    if (r.shredArm > 0) r.def.arm = Math.max(0, r.def.arm - r.shredArm);
+    if (r.shredRes > 0) r.def.res = Math.max(0, r.def.res - r.shredRes);
+  });
+
+  const summary = results.length
+    ? results.map(r => `${r.def.name} (−${r.totalDmg})`).join(', ')
+    : 'empty tile';
+  addLogEntry(`⚔️ ${atk.name} used ${sk.n} on ${summary}${recoilDmg ? ` (Recoil −${recoilDmg})` : ''}`);
+
+  armedSkill = null;
+  closeAttackPreview();
+  renderBoardUnits();
+  renderTurnOrder();
+  drawBoard();
+  saveState();
+  broadcastState();
+};
+
+window.openPreviewInCalc = () => {
+  if (!pendingAttack) return;
+  const { atk, sk, results } = pendingAttack;
+  calcAtkBoardId = atk.id;
+  setCalcUnit(atk, 'atk');
+  if (results.length) {
+    calcDefBoardId = results[0].def.id;
+    setCalcUnit(results[0].def, 'def');
+  }
+  applySkillToCalc(sk);
+  closeAttackPreview();
+  armedSkill = null;
+  switchTab('calc');
+};
+
 // Init
 loadPresets();
+renderUnitActionBar();
 updateSetScoreUi();
 renderCombatLog();
 renderDraftSearch();
@@ -3934,6 +4439,30 @@ if ('serviceWorker' in navigator) {
       <button onclick="closeUnitInspector()" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
     </div>
     <div id="uim-body" class="overflow-y-auto scrollbar-thin flex-1 py-3 space-y-3 text-xs"></div>
+  </div>
+</div>
+
+
+<!-- On-Board Attack Preview Modal -->
+<div id="attack-preview-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+  <div class="panel w-full max-w-lg max-h-[88vh] flex flex-col p-4 shadow-2xl border-amber-400/60">
+    <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-amber-500/25">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Attack Preview</div>
+        <h3 id="apm-title" class="text-base font-bold text-white leading-tight">Skill Name</h3>
+        <div id="apm-sub" class="text-[11px] text-slate-400 mt-0.5"></div>
+      </div>
+      <button onclick="closeAttackPreview()" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+    </div>
+    <div id="apm-warnings" class="hidden mt-2.5 p-2 rounded bg-amber-950/60 border border-amber-500/50 text-[11px] text-amber-200 space-y-0.5"></div>
+    <div id="apm-targets" class="mt-3 space-y-2 overflow-y-auto scrollbar-thin flex-1"></div>
+    <div id="apm-costs" class="mt-2.5 text-[11px] mono text-slate-300 flex flex-wrap gap-2"></div>
+    <div id="apm-fx" class="mt-2 p-2.5 rounded bg-slate-900/80 border border-slate-800 text-[11px] text-slate-300 leading-snug"></div>
+    <div class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
+      <button id="apm-confirm-btn" onclick="confirmBoardAttack()" class="flex-1 py-2 text-xs font-bold rounded-lg bg-gradient-to-r from-red-600 to-amber-600 hover:brightness-110 text-white shadow">Confirm Attack</button>
+      <button onclick="openPreviewInCalc()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200">Edit in Calc</button>
+      <button onclick="closeAttackPreview()" class="px-3 py-2 text-xs rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400">Cancel</button>
+    </div>
   </div>
 </div>
 
