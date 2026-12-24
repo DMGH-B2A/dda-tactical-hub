@@ -1591,11 +1591,11 @@ function loadState() {
 }
 
 // Hook auto-save into existing render/draw calls
-const _origDrawBoard = drawBoard;
+let _origDrawBoard = drawBoard;
 drawBoard = function() { _origDrawBoard(); saveState(); };
-const _origRenderBoardUnits = renderBoardUnits;
+let _origRenderBoardUnits = renderBoardUnits;
 renderBoardUnits = function() { _origRenderBoardUnits(); saveState(); };
-const _origRenderTurnOrder = renderTurnOrder;
+let _origRenderTurnOrder = renderTurnOrder;
 renderTurnOrder = function() { _origRenderTurnOrder(); saveState(); };
 document.querySelectorAll('.zeal-btn').forEach(b => b.addEventListener('click', saveState));
 document.getElementById('add-round-btn').addEventListener('click', saveState);
