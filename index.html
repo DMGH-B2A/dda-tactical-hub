@@ -1168,13 +1168,7 @@ function renderBoardUnits() {
               <button onclick="event.stopPropagation();removeUnitStatus(${u.id},'${st.replace(/'/g,"\'")}')" title="Tap to remove" class="px-1.5 py-0.5 text-[9px] rounded bg-red-500/15 border border-red-500/35 text-red-200 hover:bg-red-500/30">${st}${cnt>1?' x'+cnt:''} ✕</button>
             `).join('')}
           </div>` : ''}
-        ${(u.cds && Object.keys(u.cds).length) ? `
-          <div class="mt-1.5 flex flex-wrap gap-1 items-center">
-            <span class="text-[9px] uppercase text-slate-500">CD:</span>
-            ${Object.entries(u.cds).map(([sk, cd]) => `
-              <button onclick="event.stopPropagation();tickUnitCd(${u.id},'${sk.replace(/'/g,"\'")}')" title="Tap to tick -1 CD" class="px-1.5 py-0.5 text-[9px] mono rounded bg-violet-500/20 border border-violet-500/40 text-violet-200 hover:bg-violet-500/40">${sk.slice(0,14)}: ${cd}</button>
-            `).join('')}
-          </div>` : ''}
+
       </div>`;
   }).join('');
 }
@@ -2064,7 +2058,7 @@ function renderCalcAtkSkills(u) {
     <div class="panel-inner px-2 py-1.5 text-[11px] hover:border-cyan-500/60 cursor-pointer" onclick="pickCalcSkillByUnit(${i})">
       <div class="flex items-center justify-between gap-1">
         <span class="font-semibold text-white truncate">${sk.n}</span>
-        <span class="mono text-[9px] text-amber-300 shrink-0">${sk.d!=null?'DMG '+sk.d:''}${sk.cd?' • CD '+sk.cd:''}</span>
+        <span class="mono text-[9px] text-amber-300 shrink-0">${sk.d!=null?'DMG '+sk.d:''}${sk.cd?' • '+sk.cd+' STAM':''}</span>
       </div>
       <div class="flex flex-wrap gap-1 mt-0.5">
         ${sk.t ? `<span class="text-[9px] px-1 rounded bg-slate-800 text-cyan-300">${sk.t}</span>` : ''}
@@ -2092,7 +2086,7 @@ function renderCalcPoolSearch() {
           <span class="font-semibold text-white truncate">${sk.n}</span>
           <span class="mono text-[9px] text-violet-300 shrink-0">${sk.pool}</span>
         </div>
-        <div class="text-[9px] text-slate-400 truncate">${sk.d!=null?'DMG '+sk.d+' • ':''}${sk.t||''}${sk.cd?' • CD '+sk.cd:''}</div>
+        <div class="text-[9px] text-slate-400 truncate">${sk.d!=null?'DMG '+sk.d+' • ':''}${sk.t||''}${sk.cd?' • '+sk.cd+' STAM':''}</div>
       </div>`;
   }).join('');
 }
@@ -2108,7 +2102,7 @@ function applySkillToCalc(sk) {
   const card = document.getElementById('calc-selected-skill-card');
   card.classList.remove('hidden');
   document.getElementById('css-name').textContent = sk.n + (sk.pool ? ` (${sk.pool})` : '');
-  document.getElementById('css-cd').textContent = sk.cd ? `CD ${sk.cd}` : 'No CD';
+  document.getElementById('css-cd').textContent = sk.cd ? `${sk.cd} STAM` : '0 STAM';
   document.getElementById('css-tags').innerHTML = [
     sk.t ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[9px]">${sk.t}</span>` : '',
     sk.e ? `<span class="elem-badge elem-${sk.e}">${sk.e}</span>` : '',
@@ -2905,14 +2899,7 @@ window.tickUnitCd = (id, skName) => {
 
 function tickRoundEffects() {
   state.units.forEach(u => {
-    // 1. Tick Cooldowns -1
-    if (u.cds) {
-      for (const k of Object.keys(u.cds)) {
-        u.cds[k] -= 1;
-        if (u.cds[k] <= 0) delete u.cds[k];
-      }
-    }
-    // 2. Tick Burn / Harsh Burn / Poison damage (rounded to nearest 5)
+    // Tick Burn / Harsh Burn / Poison damage (rounded to nearest 5)
     if (u.statuses && u.hp > 0) {
       let dot = 0;
       if (u.statuses['Burn 🔥']) dot += roundNearest5((u.maxHp || 100) * 0.05);
@@ -2973,8 +2960,7 @@ window.applyHitToBoard = () => {
   const atkUnit = state.units.find(x => x.id === calcAtkBoardId);
   if (atkUnit && currentSelectedSkill) {
     if (currentSelectedSkill.cd > 0) {
-      if (!atkUnit.cds) atkUnit.cds = {};
-      atkUnit.cds[currentSelectedSkill.n] = currentSelectedSkill.cd;
+      atkUnit.stam = Math.max(0, (atkUnit.stam ?? atkUnit.maxStam ?? 12) - currentSelectedSkill.cd);
     }
     const mAmmo = (currentSelectedSkill.fx || '').match(/consumes?\s*(\d+)\s*ammo/i);
     if (mAmmo) {
